@@ -104,7 +104,6 @@
                     HorizontalAlignment="Center"
                     FontSize="10"
                     LineHeight="12"
-                    PointerPressed="AmiiboLabel_OnPointerPressed"
                     Text="{ext:Locale AboutAmiiboDisclaimerMessage}"
                     TextAlignment="Center"
                     TextWrapping="Wrap" />

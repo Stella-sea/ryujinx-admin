@@ -39,13 +39,5 @@ namespace Ryujinx.Ava.UI.Views.Dialog
             if (sender is Button { Tag: string url })
                 OpenHelper.OpenUrl(url);
         }
-
-        private void AmiiboLabel_OnPointerPressed(object sender, PointerPressedEventArgs e)
-        {
-            if (sender is TextBlock)
-            {
-                OpenHelper.OpenUrl("https://amiiboapi.com");
-            }
-        }
     }
 }
