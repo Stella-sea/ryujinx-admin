@@ -166,7 +166,7 @@ jobs:
           token: ${{ secrets.RELEASER_TOKEN  }}
           tag_name: ${{ steps.version_info.outputs.build_version }}
           files: |-
-            publish_ava/ryujinx-canary-${{ steps.version_info.outputs.build_version }}-macos_universal.app.tar.gz
+            publish_ava/ryujinx-${{ steps.version_info.outputs.build_version }}-macos_universal.app.tar.gz
 
   post_ci:
     name: Post-CI Steps
