@@ -50,7 +50,6 @@ mkdir -p "$TEMP_DIRECTORY"
 DOTNET_COMMON_ARGS=(-p:DebugType=embedded -p:Version="$VERSION" -p:SourceRevisionId="$SOURCE_REVISION_ID" -p:UseSharedCompilation=false --self-contained $EXTRA_ARGS)
 
 dotnet restore
-dotnet build -c "$CONFIGURATION" src/Ryujinx
 dotnet publish -c "$CONFIGURATION" -r osx-arm64 -o "$TEMP_DIRECTORY/publish_arm64" "${DOTNET_COMMON_ARGS[@]}" src/Ryujinx
 
 # Get rid of libsoundio from arm64 builds as we don't have a arm64 variant
@@ -64,7 +63,7 @@ popd
 rm -rf "$OUTPUT_APP_BUNDLE"
 mkdir -p "$OUTPUT_DIRECTORY"
 
-# Let's copy the app bundle to the output folder so we can package it freely
+# Let's copy the app bundle to the output folder for packaging
 cp -R "$ARM64_APP_BUNDLE" "$OUTPUT_APP_BUNDLE"
 
 # Patch up the Info.plist to have appropriate version
