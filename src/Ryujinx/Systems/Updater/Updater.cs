@@ -470,6 +470,15 @@ namespace Ryujinx.Ava.Systems
             taskDialog.SubHeader = LocaleManager.Instance[LocaleKeys.UpdaterRenaming];
             taskDialog.SetProgressBarState(0, FATaskDialogProgressState.Normal);
 
+            if (ReleaseInformation.BypassUpdaterForDevBuild)
+            {
+                _updateSuccessful = false;
+
+                taskDialog.Hide();
+
+                return;
+            }
+
             // NOTE: On macOS, replacement is delayed to the restart phase.
             if (!OperatingSystem.IsMacOS())
             {
@@ -524,6 +533,11 @@ namespace Ryujinx.Ava.Systems
                 }
 
                 return false;
+            }
+
+            if (ReleaseInformation.BypassUpdaterForDevBuild)
+            {
+                return true;
             }
 
             if (Program.Version.Contains("dirty") || !ReleaseInformation.IsValid || RunningPlatform.IsIntelMac)

@@ -25,6 +25,8 @@ namespace Ryujinx.Common
 
         public static bool IsReleaseBuild => IsValid && ReleaseChannelName.Equals(ReleaseChannel);
 
+        public static bool BypassUpdaterForDevBuild => false;
+
         public static string Version => IsValid ? BuildVersion : Assembly.GetEntryAssembly()!.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
 
         public static string GetChangelogUrl(Version currentVersion, Version newVersion) =>

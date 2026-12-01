@@ -86,7 +86,9 @@ namespace Ryujinx.Ava.Systems
 
         public static async Task<Optional<(Version Current, Version Incoming)>> CheckVersionAsync(bool showVersionUpToDate = false)
         {
-            if (!Version.TryParse(Program.Version, out Version currentVersion))
+            Version currentVersion = new("1.0.0");
+            
+            if (!ReleaseInformation.BypassUpdaterForDevBuild && !Version.TryParse(Program.Version, out currentVersion))
             {
                 Logger.Error?.Print(LogClass.Application,
                     $"Failed to convert the current {RyujinxApp.FullAppName} version!");
