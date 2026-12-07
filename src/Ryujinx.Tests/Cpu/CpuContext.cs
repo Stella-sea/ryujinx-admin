@@ -27,7 +27,7 @@ namespace Ryujinx.Tests.Cpu
 
         public static ExecutionContext CreateExecutionContext()
         {
-            return new ExecutionContext(new JitMemoryAllocator(), new TickSource(19200000));
+            return new ExecutionContext(new JitMemoryAllocator(), TickSource.Counter);
         }
 
         public void Execute(ExecutionContext context, ulong address)

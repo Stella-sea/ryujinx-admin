@@ -754,6 +754,18 @@ namespace Ryujinx.Common.Memory
         [Pure]
         public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
     }
+    
+    public struct Array72<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array63<T> _other;
+        Array8<T> _other2;
+        public readonly int Length => 72;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
 
     public struct Array73<T> : IArray<T> where T : unmanaged
     {
@@ -766,6 +778,18 @@ namespace Ryujinx.Common.Memory
         [Pure]
         public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
     }
+    
+    public struct Array80<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array64<T> _other;
+        Array15<T> _other2;
+        public readonly int Length => 80;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
 
     public struct Array96<T> : IArray<T> where T : unmanaged
     {
@@ -773,6 +797,41 @@ namespace Ryujinx.Common.Memory
         Array64<T> _other;
         Array31<T> _other2;
         public readonly int Length => 96;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array99<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array96<T> _other;
+        Array2<T> _other2;
+        public readonly int Length => 99;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array100<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array99<T> _other;
+        public readonly int Length => 100;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array108<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array99<T> _other;
+        Array8<T> _other2;
+        public readonly int Length => 108;
         public ref T this[int index] => ref AsSpan()[index];
 
         [Pure]
@@ -794,8 +853,7 @@ namespace Ryujinx.Common.Memory
     public struct Array128<T> : IArray<T> where T : unmanaged
     {
         T _e0;
-        Array64<T> _other;
-        Array63<T> _other2;
+        Array127<T> _other;
         public readonly int Length => 128;
         public ref T this[int index] => ref AsSpan()[index];
 
@@ -815,13 +873,73 @@ namespace Ryujinx.Common.Memory
         [Pure]
         public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
     }
+    
+    public struct Array167<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array128<T> _other;
+        Array38<T> _other2;
+        public readonly int Length => 167;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array200<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array99<T> _other;
+        Array100<T> _other2;
+        public readonly int Length => 200;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array255<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array127<T> _other;
+        Array127<T> _other2;
+        public readonly int Length => 255;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
 
     public struct Array256<T> : IArray<T> where T : unmanaged
     {
         T _e0;
-        Array128<T> _other;
-        Array127<T> _other2;
+        Array255<T> _other;
         public readonly int Length => 256;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array264<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array255<T> _other;
+        Array8<T> _other2;
+        public readonly int Length => 264;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array300<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array99<T> _other;
+        Array100<T> _other2;
+        Array100<T> _other3;
+        public readonly int Length => 300;
         public ref T this[int index] => ref AsSpan()[index];
 
         [Pure]
@@ -838,6 +956,307 @@ namespace Ryujinx.Common.Memory
         Array64<T> _other5;
         Array63<T> _other6;
         public readonly int Length => 384;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array400<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array99<T> _other;
+        Array100<T> _other2;
+        Array100<T> _other3;
+        Array100<T> _other4;
+        public readonly int Length => 400;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array500<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array99<T> _other;
+        Array100<T> _other2;
+        Array100<T> _other3;
+        Array100<T> _other4;
+        Array100<T> _other5;
+        public readonly int Length => 500;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array511<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array255<T> _other;
+        Array255<T> _other2;
+        public readonly int Length => 511;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array512<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array255<T> _other;
+        public readonly int Length => 512;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array600<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array99<T> _other;
+        Array100<T> _other2;
+        Array100<T> _other3;
+        Array100<T> _other4;
+        Array100<T> _other5;
+        Array100<T> _other6;
+        public readonly int Length => 600;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array700<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array99<T> _other;
+        Array100<T> _other2;
+        Array100<T> _other3;
+        Array100<T> _other4;
+        Array100<T> _other5;
+        Array100<T> _other6;
+        Array100<T> _other7;
+        public readonly int Length => 700;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array704<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array700<T> _other;
+        Array3<T> _other2;
+        public readonly int Length => 704;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array800<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array99<T> _other;
+        Array100<T> _other2;
+        Array100<T> _other3;
+        Array100<T> _other4;
+        Array100<T> _other5;
+        Array100<T> _other6;
+        Array100<T> _other7;
+        Array100<T> _other8;
+        public readonly int Length => 800;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array900<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array99<T> _other;
+        Array100<T> _other2;
+        Array100<T> _other3;
+        Array100<T> _other4;
+        Array100<T> _other5;
+        Array100<T> _other6;
+        Array100<T> _other7;
+        Array100<T> _other8;
+        Array100<T> _other9;
+        public readonly int Length => 900;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array999<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array99<T> _other;
+        Array100<T> _other2;
+        Array100<T> _other3;
+        Array100<T> _other4;
+        Array100<T> _other5;
+        Array100<T> _other6;
+        Array100<T> _other7;
+        Array100<T> _other8;
+        Array100<T> _other9;
+        Array99<T> _other10;
+        public readonly int Length => 999;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array1000<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array999<T> _other;
+        public readonly int Length => 1000;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array1600<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array999<T> _other;
+        Array600<T> _other2;
+        public readonly int Length => 1600;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array2000<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array999<T> _other;
+        Array1000<T> _other2;
+        public readonly int Length => 2000;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array4000<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array999<T> _other;
+        Array1000<T> _other2;
+        Array2000<T> _other3;
+        public readonly int Length => 4000;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array8000<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array999<T> _other;
+        Array1000<T> _other2;
+        Array2000<T> _other3;
+        Array4000<T> _other4;
+        public readonly int Length => 8000;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array9999<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array999<T> _other;
+        Array999<T> _other2;
+        Array2000<T> _other3;
+        Array2000<T> _other4;
+        Array4000<T> _other5;
+        public readonly int Length => 9999;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array10000<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array9999<T> _other;
+        public readonly int Length => 10000;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array16000<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array999<T> _other;
+        Array1000<T> _other2;
+        Array2000<T> _other3;
+        Array4000<T> _other4;
+        Array8000<T> _other5;
+        public readonly int Length => 16000;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array17231<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array16000<T> _other;
+        Array1000<T> _other2;
+        Array200<T> _other3;
+        Array30<T> _other4;
+        public readonly int Length => 17231;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array20000<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array9999<T> _other;
+        Array10000<T> _other2;
+        public readonly int Length => 20000;
+        public ref T this[int index] => ref AsSpan()[index];
+
+        [Pure]
+        public Span<T> AsSpan() => MemoryMarshal.CreateSpan(ref _e0, Length);
+    }
+    
+    public struct Array76784<T> : IArray<T> where T : unmanaged
+    {
+        T _e0;
+        Array9999<T> _other;
+        Array20000<T> _other2;
+        Array20000<T> _other3;
+        Array20000<T> _other4;
+        Array4000<T> _other5;
+        Array2000<T> _other6;
+        Array704<T> _other7;
+        Array80<T> _other8;
+        public readonly int Length => 76784;
         public ref T this[int index] => ref AsSpan()[index];
 
         [Pure]

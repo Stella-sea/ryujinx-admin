@@ -1,5 +1,5 @@
 using Ryujinx.Common.Memory;
-using Ryujinx.Horizon.Sdk.Settings;
+using Ryujinx.Horizon.Sdk.Settings.Types;
 using System;
 using System.Runtime.InteropServices;
 using System.Text;

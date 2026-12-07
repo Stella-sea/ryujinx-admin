@@ -66,11 +66,11 @@ namespace Ryujinx.Cpu.Jit
 
         private readonly ExceptionCallbacks _exceptionCallbacks;
 
-        public JitExecutionContext(IJitMemoryAllocator allocator, ICounter counter, ExceptionCallbacks exceptionCallbacks)
+        public JitExecutionContext(IJitMemoryAllocator allocator, ExceptionCallbacks exceptionCallbacks)
         {
             _impl = new ExecutionContext(
                 allocator,
-                counter,
+                TickSource.Counter,
                 InterruptHandler,
                 BreakHandler,
                 StepHandler,

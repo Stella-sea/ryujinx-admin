@@ -11,9 +11,11 @@ using LibHac.Tools.Ncm;
 using Ryujinx.Common.Configuration;
 using Ryujinx.Common.Logging;
 using Ryujinx.Common.Utilities;
-using Ryujinx.HLE.FileSystem;
 using Ryujinx.HLE.HOS;
-using Ryujinx.HLE.Utilities;
+using Ryujinx.Horizon;
+using Ryujinx.Horizon.Sdk.Fssrv.Impl;
+using Ryujinx.Horizon.Sdk.Ncm.Impl;
+using Ryujinx.Horizon.Services.Ncm;
 using System.IO;
 using System.Linq;
 using ApplicationId = LibHac.Ncm.ApplicationId;
@@ -26,11 +28,11 @@ namespace Ryujinx.HLE.Loaders.Processes.Extensions
     {
         private static readonly TitleUpdateMetadataJsonSerializerContext _applicationSerializerContext = new(JsonHelper.GetDefaultSerializerOptions());
 
-        public static ProcessResult Load(this Nca nca, Switch device, Nca patchNca, Nca controlNca, BlitStruct<ApplicationControlProperty>? customNacpData = null)
+        public static ProcessResult Load(this Nca nca, Nca patchNca, Nca controlNca, BlitStruct<ApplicationControlProperty>? customNacpData = null)
         {
             // Extract RomFs and ExeFs from NCA.
-            IStorage romFs = nca.GetRomFs(device, patchNca);
-            IFileSystem exeFs = nca.GetExeFs(device, patchNca);
+            IStorage romFs = nca.GetRomFs(patchNca);
+            IFileSystem exeFs = nca.GetExeFs(patchNca);
 
             if (exeFs == null)
             {
@@ -43,8 +45,8 @@ namespace Ryujinx.HLE.Loaders.Processes.Extensions
             MetaLoader metaLoader = exeFs.GetNpdm();
 
             // Collecting mods related to AocTitleIds and ProgramId.
-            device.Configuration.VirtualFileSystem.ModLoader.CollectMods(
-                device.Configuration.ContentManager.GetAocTitleIds().Prepend(metaLoader.ProgramId),
+            ((ModLoader)Switch.Current.FileSystem.ModLoader).CollectMods(
+                NcmService.ContentManager.GetAocTitleIds().Prepend(metaLoader.ProgramId),
                 ModLoader.GetModsBasePath(),
                 ModLoader.GetSdModsBasePath());
 
@@ -53,7 +55,7 @@ namespace Ryujinx.HLE.Loaders.Processes.Extensions
 
             if (controlNca != null)
             {
-                nacpData = controlNca.GetNacp(device);
+                nacpData = controlNca.GetNacp();
             }
             else if (customNacpData != null) // if the Application doesn't provide a nacp file but the Application provides an override, use the provided nacp override
             {
@@ -74,7 +76,7 @@ namespace Ryujinx.HLE.Loaders.Processes.Extensions
 
             */
 
-            ProcessResult processResult = exeFs.Load(device, nacpData, metaLoader, (byte)nca.ProgramIndex);
+            ProcessResult processResult = exeFs.Load(nacpData, metaLoader, (byte)nca.ProgramIndex);
 
             // Load RomFS.
             if (romFs == null)
@@ -83,9 +85,9 @@ namespace Ryujinx.HLE.Loaders.Processes.Extensions
             }
             else
             {
-                romFs = device.Configuration.VirtualFileSystem.ModLoader.ApplyRomFsMods(processResult.ProgramId, romFs);
+                romFs = ((ModLoader)Switch.Current.FileSystem.ModLoader).ApplyRomFsMods(processResult.ProgramId, romFs);
 
-                device.Configuration.VirtualFileSystem.SetRomFs(processResult.ProcessId, romFs.AsStream(FileAccess.Read));
+                Switch.Current.FileSystem.SetRomFs(processResult.ProcessId, romFs.AsStream(FileAccess.Read));
             }
 
             // Don't create save data for system programs.
@@ -93,7 +95,7 @@ namespace Ryujinx.HLE.Loaders.Processes.Extensions
             {
                 // Multi-program applications can technically use any program ID for the main program, but in practice they always use 0 in the low nibble.
                 // We'll know if this changes in the future because applications will get errors when trying to mount the correct save.
-                ProcessLoaderHelper.EnsureSaveData(device, new ApplicationId(processResult.ProgramId & ~0xFul), nacpData);
+                ProcessLoaderHelper.EnsureSaveData(new ApplicationId(processResult.ProgramId & ~0xFul), nacpData);
             }
 
             return processResult;
@@ -136,7 +138,7 @@ namespace Ryujinx.HLE.Loaders.Processes.Extensions
             return (updatePatchNca, updateControlNca);
         }
 
-        public static IFileSystem GetExeFs(this Nca nca, Switch device, Nca patchNca = null)
+        public static IFileSystem GetExeFs(this Nca nca, Nca patchNca = null)
         {
             IFileSystem exeFs = null;
 
@@ -144,21 +146,21 @@ namespace Ryujinx.HLE.Loaders.Processes.Extensions
             {
                 if (nca.CanOpenSection(NcaSectionType.Code))
                 {
-                    exeFs = nca.OpenFileSystem(NcaSectionType.Code, device.System.FsIntegrityCheckLevel);
+                    exeFs = nca.OpenFileSystem(NcaSectionType.Code, Switch.Current.Config.FsIntegrityCheckLevel);
                 }
             }
             else
             {
                 if (patchNca.CanOpenSection(NcaSectionType.Code))
                 {
-                    exeFs = nca.OpenFileSystemWithPatch(patchNca, NcaSectionType.Code, device.System.FsIntegrityCheckLevel);
+                    exeFs = nca.OpenFileSystemWithPatch(patchNca, NcaSectionType.Code, Switch.Current.Config.FsIntegrityCheckLevel);
                 }
             }
 
             return exeFs;
         }
 
-        public static IStorage GetRomFs(this Nca nca, Switch device, Nca patchNca = null)
+        public static IStorage GetRomFs(this Nca nca, Nca patchNca = null)
         {
             IStorage romFs = null;
 
@@ -166,27 +168,27 @@ namespace Ryujinx.HLE.Loaders.Processes.Extensions
             {
                 if (nca.CanOpenSection(NcaSectionType.Data))
                 {
-                    romFs = nca.OpenStorage(NcaSectionType.Data, device.System.FsIntegrityCheckLevel);
+                    romFs = nca.OpenStorage(NcaSectionType.Data, Switch.Current.Config.FsIntegrityCheckLevel);
                 }
             }
             else
             {
                 if (patchNca.CanOpenSection(NcaSectionType.Data))
                 {
-                    romFs = nca.OpenStorageWithPatch(patchNca, NcaSectionType.Data, device.System.FsIntegrityCheckLevel);
+                    romFs = nca.OpenStorageWithPatch(patchNca, NcaSectionType.Data, Switch.Current.Config.FsIntegrityCheckLevel);
                 }
             }
 
             return romFs;
         }
 
-        public static BlitStruct<ApplicationControlProperty> GetNacp(this Nca controlNca, Switch device)
+        public static BlitStruct<ApplicationControlProperty> GetNacp(this Nca controlNca)
         {
             BlitStruct<ApplicationControlProperty> nacpData = new(1);
 
             using UniqueRef<IFile> controlFile = new();
 
-            Result result = controlNca.OpenFileSystem(NcaSectionType.Data, device.System.FsIntegrityCheckLevel)
+            Result result = controlNca.OpenFileSystem(NcaSectionType.Data, Switch.Current.Config.FsIntegrityCheckLevel)
                                       .OpenFile(ref controlFile.Ref, "/control.nacp".ToU8Span(), OpenMode.Read);
 
             if (result.IsSuccess())

@@ -12,7 +12,7 @@ namespace Ryujinx.Horizon.Sdk.Audio.Detail
         public AudioInProtocol(AudioInProtocolName name)
         {
             Name = name;
-            Padding = new();
+            Padding = new Array7<byte>();
         }
 
         public override readonly string ToString()

@@ -1,7 +1,7 @@
 using Gommon;
 using Ryujinx.Common.Configuration.Hid;
 using Ryujinx.Common.Logging;
-using Ryujinx.HLE.HOS.Services.Hid;
+using Ryujinx.Horizon.Sdk.Hid.Types.Vibration;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;

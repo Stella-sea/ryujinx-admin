@@ -41,11 +41,22 @@ using Ryujinx.Common.Utilities;
 using Ryujinx.Cpu;
 using Ryujinx.Graphics.RenderDocApi;
 using Ryujinx.HLE;
-using Ryujinx.HLE.FileSystem;
 using Ryujinx.HLE.HOS;
-using Ryujinx.HLE.HOS.Services.Account.Acc;
-using Ryujinx.HLE.HOS.Services.Nfc.AmiiboDecryption;
 using Ryujinx.HLE.UI;
+using Ryujinx.Horizon;
+using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Kernel.Memory;
+using Ryujinx.Horizon.Sdk.Account.Impl;
+using Ryujinx.Horizon.Sdk.Am;
+using Ryujinx.Horizon.Sdk.Fssrv.Impl;
+using Ryujinx.Horizon.Sdk.Ncm.Impl;
+using Ryujinx.Horizon.Sdk.Ncm.Types;
+using Ryujinx.Horizon.Sdk.Nfc.AmiiboDecryption;
+using Ryujinx.Horizon.Services.Account;
+using Ryujinx.Horizon.Services.AppletManager;
+using Ryujinx.Horizon.Services.Ncm;
+using Ryujinx.Horizon.Services.Nfc;
+using Ryujinx.Horizon.Services.NvnFlinger;
 using Ryujinx.Input.HLE;
 using SkiaSharp;
 using System;
@@ -258,28 +269,20 @@ namespace Ryujinx.Ava.UI.ViewModels
             });
 
         public void Initialize(
-            ContentManager contentManager,
             IStorageProvider storageProvider,
             ApplicationLibrary applicationLibrary,
             VirtualFileSystem virtualFileSystem,
-            AccountManager accountManager,
             InputManager inputManager,
-            UserChannelPersistence userChannelPersistence,
-            LibHacHorizonManager libHacHorizonManager,
             IHostUIHandler uiHandler,
             Action<bool> showLoading,
             Action<bool> switchToGameControl,
             Action<Control> setMainContent,
             TopLevel topLevel)
         {
-            ContentManager = contentManager;
             StorageProvider = storageProvider;
             ApplicationLibrary = applicationLibrary;
             VirtualFileSystem = virtualFileSystem;
-            AccountManager = accountManager;
             InputManager = inputManager;
-            UserChannelPersistence = userChannelPersistence;
-            LibHacHorizonManager = libHacHorizonManager;
             UiHandler = uiHandler;
 
             ShowLoading = showLoading;
@@ -406,10 +409,10 @@ namespace Ryujinx.Ava.UI.ViewModels
         
         private void UpdateSkylanderState()
         {
-            if (AppHost?.Device?.System == null) return;
+            if (!(Switch.Current?.System.Running ?? false)) return;
 
-            IsSkylanderRequested = AppHost.Device.System.SearchingForSkylander(out _);
-            HasSkylander = AppHost.Device.System.HasSkylander(out _);
+            IsSkylanderRequested = NfcService.SearchingForSkylander(out _);
+            HasSkylander = NfcService.HasSkylander(out _);
 
             UpdateSkylanderButton();
         }
@@ -559,7 +562,7 @@ namespace Ryujinx.Ava.UI.ViewModels
                                                         .BcatDeliveryCacheStorageSize > 0;
 
         public bool ShowCustomVSyncIntervalPicker
-            => _isGameRunning && AppHost.Device.VSyncMode == VSyncMode.Custom;
+            => _isGameRunning && NvnFlingerService.SurfaceFlinger.VSyncMode == VSyncMode.Custom;
 
         public void UpdateVSyncIntervalPicker()
         {
@@ -576,8 +579,8 @@ namespace Ryujinx.Ava.UI.ViewModels
                 _customVSyncIntervalPercentageProxy = value;
                 if (_isGameRunning)
                 {
-                    AppHost.Device.CustomVSyncInterval = newInterval;
-                    AppHost.Device.UpdateVSyncInterval();
+                    NvnFlingerService.SurfaceFlinger.CustomVSyncInterval = newInterval;
+                    NvnFlingerService.SurfaceFlinger.UpdateVSyncInterval();
                 }
 
                 OnPropertyChanged((nameof(CustomVSyncInterval)));
@@ -607,8 +610,8 @@ namespace Ryujinx.Ava.UI.ViewModels
                 _customVSyncIntervalPercentageProxy = newPercent;
                 if (_isGameRunning)
                 {
-                    AppHost.Device.CustomVSyncInterval = value;
-                    AppHost.Device.UpdateVSyncInterval();
+                    NvnFlingerService.SurfaceFlinger.CustomVSyncInterval = value;
+                    NvnFlingerService.SurfaceFlinger.UpdateVSyncInterval();
                 }
 
                 OnPropertyChanged(nameof(CustomVSyncIntervalPercentageProxy));
@@ -640,7 +643,7 @@ namespace Ryujinx.Ava.UI.ViewModels
 
                 if (_isGameRunning)
                 {
-                    AppHost.Device.SetVolume(_volume);
+                    Switch.Current.SetVolume(_volume);
                 }
 
                 OnPropertyChanged(nameof(VolumeStatusText));
@@ -896,21 +899,17 @@ namespace Ryujinx.Ava.UI.ViewModels
                 OnPropertyChanged();
             }
         }
-
-        public ContentManager ContentManager { get; private set; }
+        
         public IStorageProvider StorageProvider { get; private set; }
         public ApplicationLibrary ApplicationLibrary { get; private set; }
         public VirtualFileSystem VirtualFileSystem { get; private set; }
-        public AccountManager AccountManager { get; private set; }
         public InputManager InputManager { get; private set; }
-        public UserChannelPersistence UserChannelPersistence { get; private set; }
         public Action<bool> ShowLoading { get; private set; }
         public Action<bool> SwitchToGameControl { get; private set; }
         public Action<Control> SetMainContent { get; private set; }
         public TopLevel TopLevel { get; private set; }
         public RendererHost RendererHostControl { get; private set; }
         public bool IsClosing { get; set; }
-        public LibHacHorizonManager LibHacHorizonManager { get; internal set; }
         public IHostUIHandler UiHandler { get; internal set; }
         public bool IsSortedByFavorite => SortMode == ApplicationSort.Favorite;
         public bool IsSortedByTitle => SortMode == ApplicationSort.Title;
@@ -1056,7 +1055,7 @@ namespace Ryujinx.Ava.UI.ViewModels
         {
             try
             {
-                SystemVersion firmwareVersion = ContentManager.VerifyFirmwarePackage(filename);
+                SystemVersion firmwareVersion = NcmService.ContentManager.VerifyFirmwarePackage(filename);
 
                 if (firmwareVersion == null)
                 {
@@ -1072,7 +1071,7 @@ namespace Ryujinx.Ava.UI.ViewModels
                 string dialogMessage = LocaleManager.Instance.UpdateAndGetDynamicValue(
                     LocaleKeys.Dialog_Firmware_InstallerMainMessage, firmwareVersion.VersionString);
 
-                SystemVersion currentVersion = ContentManager.GetCurrentFirmwareVersion();
+                SystemVersion currentVersion = NcmService.ContentManager.GetCurrentFirmwareVersion();
                 if (currentVersion != null)
                 {
                     dialogMessage += LocaleManager.Instance.UpdateAndGetDynamicValue(
@@ -1105,7 +1104,7 @@ namespace Ryujinx.Ava.UI.ViewModels
 
                         try
                         {
-                            ContentManager.InstallFirmware(filename);
+                            NcmService.ContentManager.InstallFirmware(filename);
 
                             Dispatcher.UIThread.InvokeAsync(async delegate
                             {
@@ -1373,9 +1372,9 @@ namespace Ryujinx.Ava.UI.ViewModels
 
         private async Task HandleRelaunch()
         {
-            if (UserChannelPersistence.PreviousIndex != -1 && UserChannelPersistence.ShouldRestart)
+            if (AmService.UserChannelPersistence.PreviousIndex != -1 && AmService.UserChannelPersistence.ShouldRestart)
             {
-                UserChannelPersistence.ShouldRestart = false;
+                AmService.UserChannelPersistence.ShouldRestart = false;
 
                 await LoadApplication(_currentApplicationData);
             }
@@ -1390,7 +1389,7 @@ namespace Ryujinx.Ava.UI.ViewModels
             else
             {
                 // Otherwise, clear state.
-                UserChannelPersistence = new UserChannelPersistence();
+                AmService.UserChannelPersistence = new UserChannelPersistence();
                 _currentApplicationData = null;
             }
         }
@@ -1484,16 +1483,16 @@ namespace Ryujinx.Ava.UI.ViewModels
 
         #region PublicMethods
 
-        public void SetUiProgressHandlers(Switch emulationContext)
+        public void SetUiProgressHandlers()
         {
-            if (emulationContext.Processes.ActiveApplication.DiskCacheLoadState != null)
+            if (Switch.Current.Processes.ActiveApplication.DiskCacheLoadState != null)
             {
-                emulationContext.Processes.ActiveApplication.DiskCacheLoadState.StateChanged -= ProgressHandler;
-                emulationContext.Processes.ActiveApplication.DiskCacheLoadState.StateChanged += ProgressHandler;
+                Switch.Current.Processes.ActiveApplication.DiskCacheLoadState.StateChanged -= ProgressHandler;
+                Switch.Current.Processes.ActiveApplication.DiskCacheLoadState.StateChanged += ProgressHandler;
             }
 
-            emulationContext.Gpu.ShaderCacheStateChanged -= ProgressHandler;
-            emulationContext.Gpu.ShaderCacheStateChanged += ProgressHandler;
+            Switch.Current.Gpu.ShaderCacheStateChanged -= ProgressHandler;
+            Switch.Current.Gpu.ShaderCacheStateChanged += ProgressHandler;
         }
 
         public void LoadConfigurableHotKeys()
@@ -1673,8 +1672,8 @@ namespace Ryujinx.Ava.UI.ViewModels
         {
             if (_isGameRunning)
             {
-                AppHost.Device.CustomVSyncInterval = ConfigurationState.Instance.Graphics.CustomVSyncInterval.Value;
-                AppHost.Device.UpdateVSyncInterval();
+                NvnFlingerService.SurfaceFlinger.CustomVSyncInterval = ConfigurationState.Instance.Graphics.CustomVSyncInterval.Value;
+                NvnFlingerService.SurfaceFlinger.UpdateVSyncInterval();
             }
 
             CustomVSyncInterval = ConfigurationState.Instance.Graphics.CustomVSyncInterval.Value;
@@ -1711,13 +1710,13 @@ namespace Ryujinx.Ava.UI.ViewModels
 
         public async Task ManageProfiles()
         {
-            await NavigationDialogHost.Show(AccountManager, ContentManager, VirtualFileSystem,
+            await NavigationDialogHost.Show(VirtualFileSystem,
                 LibHacHorizonManager.RyujinxClient);
         }
 
         public void SimulateWakeUpMessage()
         {
-            AppHost.Device.System.SimulateWakeUpMessage();
+            Switch.Current.SimulateWakeUpMessage();
         }
 
         public KeyGesture LoadApplicationFromFileGesture => KeyGesture.Parse(OperatingSystem.IsMacOS() ? "Cmd+O" : "Ctrl+O");
@@ -1920,9 +1919,6 @@ namespace Ryujinx.Ava.UI.ViewModels
                 application.Path,
                 application.Id,
                 VirtualFileSystem,
-                ContentManager,
-                AccountManager,
-                UserChannelPersistence,
                 this,
                 TopLevel);
             
@@ -1947,7 +1943,7 @@ namespace Ryujinx.Ava.UI.ViewModels
             
             CanUpdate = false;
 
-            application.Name ??= AppHost.Device.Processes.ActiveApplication.Name;
+            application.Name ??= Switch.Current.Processes.ActiveApplication.Name;
             
             SelectedIcon ??= ApplicationLibrary.GetApplicationIcon(application.Path,
                 ConfigurationState.Instance.System.Language, application.Id);
@@ -1982,7 +1978,7 @@ namespace Ryujinx.Ava.UI.ViewModels
             SystemVersion version = null;
             try
             {
-                version = ContentManager.GetCurrentFirmwareVersion();
+                version = NcmService.ContentManager.GetCurrentFirmwareVersion();
             }
             catch (Exception)
             {
@@ -2043,9 +2039,9 @@ namespace Ryujinx.Ava.UI.ViewModels
 
         public async Task OpenAmiiboWindow()
         {
-            if (AppHost.Device.System.SearchingForAmiibo(out int deviceId) && IsGameRunning)
+            if (NfcService.SearchingForAmiibo(out int deviceId) && IsGameRunning)
             {
-                string titleId = AppHost.Device.Processes.ActiveApplication.ProgramIdText.ToUpper();
+                string titleId = Switch.Current.Processes.ActiveApplication.ProgramIdText.ToUpper();
                 AmiiboWindow window = new(ShowAll, LastScannedAmiiboId ?? string.Empty, titleId);
 
                 await StyleableAppWindow.ShowAsync(window);
@@ -2055,7 +2051,7 @@ namespace Ryujinx.Ava.UI.ViewModels
                     ShowAll = window.ViewModel.ShowAllAmiibo;
                     LastScannedAmiiboId = window.ScannedAmiibo.GetId();
 
-                    AppHost.Device.System.ScanAmiibo(deviceId, LastScannedAmiiboId, window.ViewModel.UseRandomUuid);
+                    NfcService.ScanAmiibo(deviceId, LastScannedAmiiboId, window.ViewModel.UseRandomUuid);
                 }
             }
         }
@@ -2064,13 +2060,13 @@ namespace Ryujinx.Ava.UI.ViewModels
         {
             bool shouldPause = ConfigurationState.Instance.UI.PauseEmulationWhileScanningAmiibo.Value && IsGameRunning;
 
-            if (shouldPause && AppHost?.Device?.System != null)
+            if (shouldPause && (Switch.Current?.System.Running ?? false))
             {
                 AppHost?.Pause();
             }
             try
             {
-                if (AppHost.Device.System.SearchingForAmiibo(out _) && IsGameRunning)
+                if (NfcService.SearchingForAmiibo(out _) && IsGameRunning)
                 {
                     Optional<IStorageFile> result = await StorageProvider.OpenSingleFilePickerAsync(
                         new FilePickerOpenOptions
@@ -2087,13 +2083,13 @@ namespace Ryujinx.Ava.UI.ViewModels
 
                     if (result.HasValue)
                     {
-                        AppHost.Device.System.ScanAmiiboFromBin(result.Value.Path.LocalPath);
+                        NfcService.ScanAmiiboFromBin(result.Value.Path.LocalPath);
                     }
                 }
             }
             finally
             {
-                if (shouldPause && AppHost?.Device?.System != null)
+                if (shouldPause && (Switch.Current?.System.Running ?? false))
                 {
                     AppHost?.Resume();
                 }
@@ -2103,7 +2099,7 @@ namespace Ryujinx.Ava.UI.ViewModels
         [RelayCommand]
         public async Task ScanSkylander()
         {
-            if (AppHost.Device.System.SearchingForSkylander(out int deviceId))
+            if (NfcService.SearchingForSkylander(out int deviceId))
             {
                 Optional<IStorageFile> result = await StorageProvider.OpenSingleFilePickerAsync(
                     new FilePickerOpenOptions
@@ -2131,7 +2127,7 @@ namespace Ryujinx.Ava.UI.ViewModels
                     }
                     else
                     {
-                        AppHost.Device.System.ScanSkylander(deviceId, data);
+                        NfcService.ScanSkylander(deviceId, data);
                     }
                 }
                 UpdateSkylanderButton();
@@ -2141,7 +2137,7 @@ namespace Ryujinx.Ava.UI.ViewModels
         [RelayCommand]
         public async Task RemoveSkylander()
         {
-            AppHost.Device.System.RemoveSkylander();
+            NfcService.RemoveSkylander();
             UpdateSkylanderButton();
         }
 
@@ -2164,7 +2160,7 @@ namespace Ryujinx.Ava.UI.ViewModels
         {
             if (ShowLoadProgress) return;
 
-            AppHost.RendererHost.EmbeddedWindow.ToggleRenderDocCapture(AppHost.Device);
+            AppHost.RendererHost.EmbeddedWindow.ToggleRenderDocCapture();
             RenderDocIsCapturing = RenderDoc.IsFrameCapturing;
         }
 
@@ -2532,7 +2528,7 @@ namespace Ryujinx.Ava.UI.ViewModels
             Commands.CreateConditional<MainWindowViewModel>(vm => vm?.SelectedApplication != null,
                 viewModel =>
                     OpenSaveDirectory(viewModel, SaveDataType.Account,
-                        viewModel.AccountManager.LastOpenedUser.UserId.ToLibHac())
+                        AccountService.AccountManager.LastOpenedUser.UserId.ToLibHac())
             );
 
         public static RelayCommand<MainWindowViewModel> OpenDeviceSaveDirectory { get; } =
@@ -2891,7 +2887,7 @@ namespace Ryujinx.Ava.UI.ViewModels
                     if (!RenderDoc.IsFrameCapturing)
                     {
                         if (viewModel.AppHost.RendererHost
-                            .EmbeddedWindow.StartRenderDocCapture(viewModel.AppHost.Device))
+                            .EmbeddedWindow.StartRenderDocCapture())
                         {
                             Logger.Info?.Print(LogClass.Application, "Starting RenderDoc capture.");
                         }

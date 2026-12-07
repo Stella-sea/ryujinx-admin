@@ -12,21 +12,22 @@ using Ryujinx.Ava.Common.Locale;
 using Ryujinx.Ava.UI.Helpers;
 using Ryujinx.Ava.UI.ViewModels;
 using Ryujinx.Ava.UI.Views.User;
-using Ryujinx.HLE.FileSystem;
-using Ryujinx.HLE.HOS.Services.Account.Acc;
+using Ryujinx.Horizon.Sdk.Account.Impl;
+using Ryujinx.Horizon.Sdk.Account.Types;
+using Ryujinx.Horizon.Sdk.Fssrv.Impl;
+using Ryujinx.Horizon.Sdk.Ncm.Impl;
+using Ryujinx.Horizon.Services.Account;
+using Ryujinx.Horizon.Services.Ncm;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using UserId = Ryujinx.HLE.HOS.Services.Account.Acc.UserId;
 using UserProfile = Ryujinx.Ava.UI.Models.UserProfile;
 
 namespace Ryujinx.Ava.UI.Controls
 {
     public partial class NavigationDialogHost : RyujinxControl<UserProfileViewModel>
     {
-        public AccountManager AccountManager { get; }
-        public ContentManager ContentManager { get; }
         public VirtualFileSystem VirtualFileSystem { get; }
         public HorizonClient HorizonClient { get; }
 
@@ -35,18 +36,15 @@ namespace Ryujinx.Ava.UI.Controls
             InitializeComponent();
         }
 
-        public NavigationDialogHost(AccountManager accountManager, ContentManager contentManager,
-            VirtualFileSystem virtualFileSystem, HorizonClient horizonClient)
+        public NavigationDialogHost(VirtualFileSystem virtualFileSystem, HorizonClient horizonClient)
         {
-            AccountManager = accountManager;
-            ContentManager = contentManager;
             VirtualFileSystem = virtualFileSystem;
             HorizonClient = horizonClient;
             ViewModel = new UserProfileViewModel();
             LoadProfiles();
 
-            if (contentManager.GetCurrentFirmwareVersion() != null)
-                Task.Run(() => UserFirmwareAvatarSelectorViewModel.PreloadAvatars(contentManager, virtualFileSystem));
+            if (NcmService.ContentManager.GetCurrentFirmwareVersion() != null)
+                Task.Run(() => UserFirmwareAvatarSelectorViewModel.PreloadAvatars(virtualFileSystem));
 
             InitializeComponent();
         }
@@ -63,12 +61,10 @@ namespace Ryujinx.Ava.UI.Controls
             => ContentFrame.Navigate(sourcePageType, parameter);
 
         public static async Task Show(
-            AccountManager ownerAccountManager,
-            ContentManager ownerContentManager,
             VirtualFileSystem ownerVirtualFileSystem,
             HorizonClient ownerHorizonClient)
         {
-            NavigationDialogHost content = new(ownerAccountManager, ownerContentManager, ownerVirtualFileSystem, ownerHorizonClient);
+            NavigationDialogHost content = new(ownerVirtualFileSystem, ownerHorizonClient);
             FAContentDialog contentDialog = new()
             {
                 Title = LocaleManager.Instance[LocaleKeys.UserProfileWindowTitle],
@@ -101,7 +97,7 @@ namespace Ryujinx.Ava.UI.Controls
             ViewModel.Profiles.Clear();
             ViewModel.LostProfiles.Clear();
 
-            AccountManager.GetAllUsers()
+            AccountService.AccountManager.GetAllUsers()
                 .OrderBy(x => x.Name)
                 .ForEach(profile => ViewModel.Profiles.Add(new UserProfile(profile, this)));
 
@@ -113,7 +109,7 @@ namespace Ryujinx.Ava.UI.Controls
 
             Span<SaveDataInfo> saveDataInfo = stackalloc SaveDataInfo[10];
 
-            HashSet<UserId> lostAccounts = [];
+            HashSet<Uid> lostAccounts = [];
 
             while (true)
             {
@@ -127,7 +123,7 @@ namespace Ryujinx.Ava.UI.Controls
                 for (int i = 0; i < readCount; i++)
                 {
                     SaveDataInfo save = saveDataInfo[i];
-                    UserId id = new((long)save.UserId.Id.Low, (long)save.UserId.Id.High);
+                    Uid id = new(save.UserId.Id.Low, save.UserId.Id.High);
                     if (ViewModel.Profiles.Cast<UserProfile>().FirstOrDefault(x => x.UserId == id) == null)
                     {
                         lostAccounts.Add(id);
@@ -135,9 +131,9 @@ namespace Ryujinx.Ava.UI.Controls
                 }
             }
 
-            foreach (UserId account in lostAccounts)
+            foreach (Uid account in lostAccounts)
             {
-                ViewModel.LostProfiles.Add(new UserProfile(new HLE.HOS.Services.Account.Acc.UserProfile(account, string.Empty, null), this));
+                ViewModel.LostProfiles.Add(new UserProfile(new Horizon.Sdk.Account.Types.UserProfile(account, string.Empty, null), this));
             }
 
             ViewModel.Profiles.Add(new BaseModel());
@@ -145,7 +141,7 @@ namespace Ryujinx.Ava.UI.Controls
 
         public async void DeleteUser(UserProfile userProfile)
         {
-            UserId lastUserId = AccountManager.LastOpenedUser.UserId;
+            Uid lastUserId = AccountService.AccountManager.LastOpenedUser.UserId;
 
             if (userProfile.UserId == lastUserId)
             {
@@ -161,7 +157,7 @@ namespace Ryujinx.Ava.UI.Controls
                     return;
                 }
 
-                AccountManager.OpenUser(profile.UserId);
+                AccountService.AccountManager.OpenUser(profile.UserId);
             }
 
             UserResult result = await ContentDialogHelper.CreateConfirmationDialog(
@@ -174,7 +170,7 @@ namespace Ryujinx.Ava.UI.Controls
             if (result == UserResult.Yes)
             {
                 GoBack();
-                AccountManager.DeleteUser(userProfile.UserId);
+                AccountService.AccountManager.DeleteUser(userProfile.UserId);
             }
 
             LoadProfiles();
@@ -197,7 +193,7 @@ namespace Ryujinx.Ava.UI.Controls
 
         public void ManageSaves()
         {
-            Navigate(typeof(UserSaveManagerView), (this, AccountManager, HorizonClient, VirtualFileSystem));
+            Navigate(typeof(UserSaveManagerView), (this, HorizonClient, VirtualFileSystem));
         }
     }
 }

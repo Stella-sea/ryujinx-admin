@@ -5,11 +5,15 @@ using Ryujinx.Ava.Systems.Configuration.System;
 using Ryujinx.Common.Configuration;
 using Ryujinx.Common.Configuration.Hid;
 using Ryujinx.HLE;
-using Ryujinx.HLE.HOS.SystemState;
+using Ryujinx.Horizon;
+using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Kernel.Memory;
+using Ryujinx.Horizon.Sdk.Settings.Types;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using SystemLanguage = Ryujinx.Horizon.Sdk.Settings.Types.Language;
 
 namespace Ryujinx.Headless
 {

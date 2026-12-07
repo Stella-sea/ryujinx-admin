@@ -1,5 +1,6 @@
 using Ryujinx.Common.Configuration;
 using Ryujinx.Common.Logging;
+using Ryujinx.HLE;
 using Ryujinx.Input.HLE;
 using Ryujinx.SDL3.Common;
 using System;
@@ -90,7 +91,7 @@ namespace Ryujinx.Headless
 
         protected override void FinalizeWindowRenderer()
         {
-            Device.DisposeGpu();
+            Switch.Current.DisposeGpu();
         }
 
         protected override void SwapBuffers() { }

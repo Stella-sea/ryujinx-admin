@@ -1,5 +1,5 @@
-using Ryujinx.Horizon.Common;
-using Ryujinx.Horizon.Sdk.Account;
+using Ryujinx.Horizon.Results;
+using Ryujinx.Horizon.Sdk.Account.Types;
 using Ryujinx.Horizon.Sdk.Sf;
 
 namespace Ryujinx.Horizon.Sdk.Friends.Detail.Ipc

@@ -2,13 +2,16 @@ using LibHac.Common;
 using LibHac.Fs;
 using LibHac.Fs.Fsa;
 using LibHac.FsSystem;
-using LibHac.Ncm;
 using LibHac.Tools.FsSystem;
 using LibHac.Tools.FsSystem.NcaUtils;
 using Ryujinx.Common.Helper;
 using Ryujinx.Common.Logging;
-using Ryujinx.HLE.HOS.Services.Am.AppletAE;
-using Ryujinx.HLE.HOS.SystemState;
+using Ryujinx.Horizon.Results;
+using Ryujinx.Horizon.Sdk.Am.Types;
+using Ryujinx.Horizon.Sdk.Fssrv.Impl;
+using Ryujinx.Horizon.Sdk.Ncm.Types;
+using Ryujinx.Horizon.Sdk.Settings.Types;
+using Ryujinx.Horizon.Services.Ncm;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -22,7 +25,6 @@ namespace Ryujinx.HLE.HOS.Applets.Error
     {
         private const long ErrorMessageBinaryTitleId = 0x0100000000000801;
 
-        private readonly Horizon _horizon;
         private AppletSession _normalSession;
         private CommonArguments _commonArguments;
         private ErrorCommonHeader _errorCommonHeader;
@@ -30,12 +32,7 @@ namespace Ryujinx.HLE.HOS.Applets.Error
 
         public event EventHandler AppletStateChanged;
 
-        public ErrorApplet(Horizon horizon)
-        {
-            _horizon = horizon;
-        }
-
-        public ResultCode Start(AppletSession normalSession, AppletSession interactiveSession)
+        public Result Start(AppletSession normalSession, AppletSession interactiveSession)
         {
             _normalSession = normalSession;
             _commonArguments = IApplet.ReadStruct<CommonArguments>(_normalSession.Pop());
@@ -66,7 +63,7 @@ namespace Ryujinx.HLE.HOS.Applets.Error
 
             AppletStateChanged?.Invoke(this, null);
 
-            return ResultCode.Success;
+            return Result.Success;
         }
 
         private static (uint module, uint description) HexToResultCode(uint resultCode)
@@ -74,29 +71,29 @@ namespace Ryujinx.HLE.HOS.Applets.Error
             return ((resultCode & 0x1FF) + 2000, (resultCode >> 9) & 0x3FFF);
         }
 
-        private static string SystemLanguageToLanguageKey(SystemLanguage systemLanguage)
+        private static string SystemLanguageToLanguageKey(Language language)
         {
-            return systemLanguage switch
+            return language switch
             {
 #pragma warning disable IDE0055 // Disable formatting
-                SystemLanguage.Japanese             => "ja",
-                SystemLanguage.AmericanEnglish      => "en-US",
-                SystemLanguage.French               => "fr",
-                SystemLanguage.German               => "de",
-                SystemLanguage.Italian              => "it",
-                SystemLanguage.Spanish              => "es",
-                SystemLanguage.Chinese              => "zh-Hans",
-                SystemLanguage.Korean               => "ko",
-                SystemLanguage.Dutch                => "nl",
-                SystemLanguage.Portuguese           => "pt",
-                SystemLanguage.Russian              => "ru",
-                SystemLanguage.Taiwanese            => "zh-HansT",
-                SystemLanguage.BritishEnglish       => "en-GB",
-                SystemLanguage.CanadianFrench       => "fr-CA",
-                SystemLanguage.LatinAmericanSpanish => "es-419",
-                SystemLanguage.SimplifiedChinese    => "zh-Hans",
-                SystemLanguage.TraditionalChinese   => "zh-Hant",
-                SystemLanguage.BrazilianPortuguese  => "pt-BR",
+                Language.Japanese             => "ja",
+                Language.AmericanEnglish      => "en-US",
+                Language.French               => "fr",
+                Language.German               => "de",
+                Language.Italian              => "it",
+                Language.Spanish              => "es",
+                Language.Chinese              => "zh-Hans",
+                Language.Korean               => "ko",
+                Language.Dutch                => "nl",
+                Language.Portuguese           => "pt",
+                Language.Russian              => "ru",
+                Language.Taiwanese            => "zh-HansT",
+                Language.BritishEnglish       => "en-GB",
+                Language.CanadianFrench       => "fr-CA",
+                Language.LatinAmericanSpanish => "es-419",
+                Language.SimplifiedChinese    => "zh-Hans",
+                Language.TraditionalChinese   => "zh-Hant",
+                Language.BrazilianPortuguese  => "pt-BR",
                 _                                   => "en-US",
 #pragma warning restore IDE0055
             };
@@ -109,12 +106,12 @@ namespace Ryujinx.HLE.HOS.Applets.Error
 
         private string GetMessageText(uint module, uint description, string key)
         {
-            string binaryTitleContentPath = _horizon.ContentManager.GetInstalledContentPath(ErrorMessageBinaryTitleId, StorageId.BuiltInSystem, NcaContentType.Data);
+            string binaryTitleContentPath = NcmService.ContentManager.GetInstalledContentPath(ErrorMessageBinaryTitleId, StorageId.BuiltInSystem, NcaContentType.Data);
 
-            using LibHac.Fs.IStorage ncaFileStream = new LocalStorage(FileSystem.VirtualFileSystem.SwitchPathToSystemPath(binaryTitleContentPath), FileAccess.Read, FileMode.Open);
-            Nca nca = new(_horizon.Device.FileSystem.KeySet, ncaFileStream);
-            IFileSystem romfs = nca.OpenFileSystem(NcaSectionType.Data, _horizon.FsIntegrityCheckLevel);
-            string languageCode = SystemLanguageToLanguageKey(_horizon.State.DesiredSystemLanguage);
+            using IStorage ncaFileStream = new LocalStorage(VirtualFileSystem.SwitchPathToSystemPath(binaryTitleContentPath), FileAccess.Read, FileMode.Open);
+            Nca nca = new(Switch.Current.FileSystem.KeySet, ncaFileStream);
+            IFileSystem romfs = nca.OpenFileSystem(NcaSectionType.Data, Switch.Current.Config.FsIntegrityCheckLevel);
+            string languageCode = SystemLanguageToLanguageKey(Switch.Current.System.State.DesiredSystemLanguage);
             string filePath = $"/{module}/{description:0000}/{languageCode}_{key}";
 
             if (romfs.FileExists(filePath))
@@ -160,13 +157,13 @@ namespace Ryujinx.HLE.HOS.Applets.Error
 
             (uint Module, uint Description) errorCodeTuple = (module, uint.Parse(description.ToString("0000")));
 
-            bool showDetails = _horizon.Device.UIHandler.DisplayErrorAppletDialog($"Error Code: {module}-{description:0000}", "\n" + message, buttons, errorCodeTuple);
+            bool showDetails = Switch.Current.UIHandler.DisplayErrorAppletDialog($"Error Code: {module}-{description:0000}", "\n" + message, buttons, errorCodeTuple);
             if (showDetails)
             {
                 message = GetMessageText(module, description, "FlvMsg");
                 buttons = GetButtonsText(module, description, "FlvBtn");
 
-                _horizon.Device.UIHandler.DisplayErrorAppletDialog($"Details: {module}-{description:0000}", "\n" + message, buttons, errorCodeTuple);
+                Switch.Current.UIHandler.DisplayErrorAppletDialog($"Details: {module}-{description:0000}", "\n" + message, buttons, errorCodeTuple);
             }
         }
 
@@ -194,12 +191,12 @@ namespace Ryujinx.HLE.HOS.Applets.Error
 
             buttons.Add("OK");
 
-            bool showDetails = _horizon.Device.UIHandler.DisplayErrorAppletDialog($"Error Number: {applicationErrorArg.ErrorNumber}", "\n" + messageText, buttons.ToArray());
+            bool showDetails = Switch.Current.UIHandler.DisplayErrorAppletDialog($"Error Number: {applicationErrorArg.ErrorNumber}", "\n" + messageText, buttons.ToArray());
             if (showDetails)
             {
                 buttons.RemoveAt(0);
 
-                _horizon.Device.UIHandler.DisplayErrorAppletDialog($"Error Number: {applicationErrorArg.ErrorNumber} (Details)", "\n" + detailsText, buttons.ToArray());
+                Switch.Current.UIHandler.DisplayErrorAppletDialog($"Error Number: {applicationErrorArg.ErrorNumber} (Details)", "\n" + detailsText, buttons.ToArray());
             }
         }
     }

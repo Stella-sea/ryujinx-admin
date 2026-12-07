@@ -23,7 +23,6 @@ namespace Ryujinx.Ava.UI.Windows
 
             DataContext = ViewModel = new SettingsViewModel(
                 viewModel.VirtualFileSystem,
-                viewModel.ContentManager,
                 viewModel.IsGameRunning,
                 viewModel.SelectedApplication.Path,
                 viewModel.SelectedApplication.Name,

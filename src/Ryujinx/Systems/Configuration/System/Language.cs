@@ -1,5 +1,6 @@
-using Ryujinx.HLE.HOS.SystemState;
+using Ryujinx.Horizon.Common;
 using System.Text.Json.Serialization;
+using SystemLanguage = Ryujinx.Horizon.Sdk.Settings.Types.Language;
 
 namespace Ryujinx.Ava.Systems.Configuration.System
 {
@@ -24,8 +25,6 @@ namespace Ryujinx.Ava.Systems.Configuration.System
         SimplifiedChinese,
         TraditionalChinese,
         BrazilianPortuguese,
-        Polish,
-        Thai,
     }
 
     public static class LanguageEnumHelper

@@ -2,7 +2,7 @@ using Ryujinx.Horizon.Sdk.Sf.Hipc;
 
 namespace Ryujinx.Horizon.Sdk.Sf
 {
-    enum CommandArgType : byte
+    public enum CommandArgType : byte
     {
         Invalid,
 
@@ -18,11 +18,11 @@ namespace Ryujinx.Horizon.Sdk.Sf
         ProcessId,
     }
 
-    readonly struct CommandArg
+    public readonly struct CommandArg
     {
         public CommandArgType Type { get; }
         public HipcBufferFlags BufferFlags { get; }
-        public ushort BufferFixedSize { get; }
+        public uint BufferFixedSize { get; }
         public int ArgSize { get; }
         public int ArgAlignment { get; }
 
@@ -44,7 +44,7 @@ namespace Ryujinx.Horizon.Sdk.Sf
             ArgAlignment = argAlignment;
         }
 
-        public CommandArg(HipcBufferFlags flags, ushort fixedSize = 0)
+        public CommandArg(HipcBufferFlags flags, uint fixedSize = 0)
         {
             Type = CommandArgType.Buffer;
             BufferFlags = flags;

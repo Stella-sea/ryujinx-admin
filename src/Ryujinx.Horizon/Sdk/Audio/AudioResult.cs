@@ -1,13 +1,12 @@
-using Ryujinx.Horizon.Common;
-
 namespace Ryujinx.Horizon.Sdk.Audio
 {
-    static class AudioResult
+    enum AudioResult
     {
-        private const int ModuleId = 153;
+        ModuleId = 153,
+        ErrorCodeShift = 9,
 
-        public static Result DeviceNotFound => new(ModuleId, 1);
-        public static Result UnsupportedRevision => new(ModuleId, 2);
-        public static Result NotImplemented => new(ModuleId, 513);
+        DeviceNotFound = (1 << ErrorCodeShift) | ModuleId,
+        UnsupportedRevision = (2 << ErrorCodeShift) | ModuleId,
+        NotImplemented = (513 << ErrorCodeShift) | ModuleId
     }
 }

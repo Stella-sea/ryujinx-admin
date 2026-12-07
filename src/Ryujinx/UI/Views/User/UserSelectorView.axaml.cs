@@ -7,6 +7,7 @@ using Ryujinx.Ava.Common.Locale;
 using Ryujinx.Ava.UI.Controls;
 using Ryujinx.Ava.UI.Models;
 using Ryujinx.Ava.UI.ViewModels;
+using Ryujinx.Horizon.Services.Account;
 using Button = Avalonia.Controls.Button;
 using NavigationEventArgs = FluentAvalonia.UI.Navigation.FANavigationEventArgs;
 
@@ -80,7 +81,7 @@ namespace Ryujinx.Ava.UI.Views.User
                 {
                     if (ViewModel.Profiles[selectedIndex] is UserProfile userProfile)
                     {
-                        _parent?.AccountManager?.OpenUser(userProfile.UserId);
+                        AccountService.AccountManager?.OpenUser(userProfile.UserId);
 
                         foreach (BaseModel profile in ViewModel.Profiles)
                         {

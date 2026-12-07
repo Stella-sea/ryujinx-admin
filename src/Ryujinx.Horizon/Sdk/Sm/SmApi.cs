@@ -1,6 +1,8 @@
 using Ryujinx.Common.Memory;
-using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Kernel.SupervisorCall;
+using Ryujinx.Horizon.Results;
 using Ryujinx.Horizon.Sdk.Sf.Cmif;
+using Ryujinx.Horizon.Sdk.Sm.Types;
 using System;
 
 namespace Ryujinx.Horizon.Sdk.Sm
@@ -13,15 +15,15 @@ namespace Ryujinx.Horizon.Sdk.Sm
 
         public Result Initialize()
         {
-            Result result = HorizonStatic.Syscall.ConnectToNamedPort(out int portHandle, SmName);
+            Result result = Syscall.ConnectToNamedPort(out int portHandle, SmName);
 
             while (result == KernelResult.NotFound)
             {
-                HorizonStatic.Syscall.SleepThread(50000000L);
-                result = HorizonStatic.Syscall.ConnectToNamedPort(out portHandle, SmName);
+                Syscall.SleepThread(50000000L);
+                result = Syscall.ConnectToNamedPort(out portHandle, SmName);
             }
 
-            if (result.IsFailure)
+            if (result.IsFailure())
             {
                 return result;
             }
@@ -33,13 +35,7 @@ namespace Ryujinx.Horizon.Sdk.Sm
 
         private Result RegisterClient()
         {
-            Span<byte> data = stackalloc byte[8];
-
-            SpanWriter writer = new(data);
-
-            writer.Write(0UL);
-
-            return ServiceUtil.SendRequest(out _, _portHandle, 0, sendPid: true, data);
+            return ServiceUtil.SendTipcRequest(out _, _portHandle, 0, sendPid: true, ReadOnlySpan<byte>.Empty);
         }
 
         public Result GetServiceHandle(out int handle, ServiceName name)
@@ -50,9 +46,9 @@ namespace Ryujinx.Horizon.Sdk.Sm
 
             writer.Write(name);
 
-            Result result = ServiceUtil.SendRequest(out CmifResponse response, _portHandle, 1, sendPid: false, data);
+            Result result = ServiceUtil.SendTipcRequest(out CmifResponse response, _portHandle, 1, sendPid: false, data);
 
-            if (result.IsFailure)
+            if (result.IsFailure())
             {
                 handle = 0;
 
@@ -66,17 +62,17 @@ namespace Ryujinx.Horizon.Sdk.Sm
 
         public Result RegisterService(out int handle, ServiceName name, int maxSessions, bool isLight)
         {
-            Span<byte> data = stackalloc byte[16];
+            Span<byte> data = stackalloc byte[13];
 
             SpanWriter writer = new(data);
 
             writer.Write(name);
-            writer.Write(isLight ? 1 : 0);
             writer.Write(maxSessions);
+            writer.Write(isLight);
 
-            Result result = ServiceUtil.SendRequest(out CmifResponse response, _portHandle, 2, sendPid: false, data);
+            Result result = ServiceUtil.SendTipcRequest(out CmifResponse response, _portHandle, 2, sendPid: false, data);
 
-            if (result.IsFailure)
+            if (result.IsFailure())
             {
                 handle = 0;
 
@@ -96,25 +92,14 @@ namespace Ryujinx.Horizon.Sdk.Sm
 
             writer.Write(name);
 
-            return ServiceUtil.SendRequest(out _, _portHandle, 3, sendPid: false, data);
-        }
-
-        public Result DetachClient()
-        {
-            Span<byte> data = stackalloc byte[8];
-
-            SpanWriter writer = new(data);
-
-            writer.Write(0UL);
-
-            return ServiceUtil.SendRequest(out _, _portHandle, 4, sendPid: true, data);
+            return ServiceUtil.SendTipcRequest(out _, _portHandle, 3, sendPid: false, data);
         }
 
         public void Dispose()
         {
             if (_portHandle != 0)
             {
-                HorizonStatic.Syscall.CloseHandle(_portHandle);
+                Syscall.CloseHandle(_portHandle);
 
                 _portHandle = 0;
             }

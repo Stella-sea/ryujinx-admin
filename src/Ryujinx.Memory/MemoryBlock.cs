@@ -148,8 +148,14 @@ namespace Ryujinx.Memory
         /// <param name="srcBlock">Memory block from where the backing memory was taken during map</param>
         /// <param name="offset">Offset of the view previously mapped with <see cref="MapView"/></param>
         /// <param name="size">Size of the range to be unmapped</param>
+        /// /// <exception cref="ObjectDisposedException">Throw when the source memory block has already been disposed</exception>
         public void UnmapView(MemoryBlock srcBlock, ulong offset, ulong size)
         {
+            if (srcBlock._usesSharedMemory && srcBlock._sharedMemory == nint.Zero)
+            {
+                throw new ObjectDisposedException("The source memory block was disposed.");
+            }
+            
             MemoryManagement.UnmapView(srcBlock._sharedMemory, GetPointerInternal(offset, size), size, this);
         }
 

@@ -1,5 +1,5 @@
 using Ryujinx.Common;
-using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Results;
 using Ryujinx.Horizon.Sdk.Sf.Cmif;
 using Ryujinx.Horizon.Sdk.Sf.Hipc;
 using System;
@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 
 namespace Ryujinx.Horizon.Sdk.Sf
 {
-    class HipcCommandProcessor : ServerMessageProcessor
+    public class HipcCommandProcessor : ServerMessageProcessor
     {
         private readonly CommandArg[] _args;
 
@@ -37,7 +37,7 @@ namespace Ryujinx.Horizon.Sdk.Sf
 
         private int OutUnfixedSizePointerBuffersCount => _outPointerBuffersCount - _outFixedSizePointerBuffersCount;
 
-        public HipcCommandProcessor(CommandArg[] args)
+        public HipcCommandProcessor(CommandArg[] args, bool tipc = false)
         {
             _args = args;
 
@@ -108,8 +108,17 @@ namespace Ryujinx.Horizon.Sdk.Sf
                 }
             }
 
-            _inOffsets = RawDataOffsetCalculator.Calculate(args.Where(x => x.Type == CommandArgType.InArgument).ToArray());
-            _outOffsets = RawDataOffsetCalculator.Calculate(args.Where(x => x.Type == CommandArgType.OutArgument).ToArray());
+            if (!tipc)
+            {
+                _inOffsets = RawDataOffsetCalculator.CalculateCmif(args.Where(x => x.Type == CommandArgType.InArgument).ToArray());
+                _outOffsets = RawDataOffsetCalculator.CalculateCmif(args.Where(x => x.Type == CommandArgType.OutArgument).ToArray());
+            }
+            else
+            {
+                _inOffsets = RawDataOffsetCalculator.CalculateTipc(args.Where(x => x.Type == CommandArgType.InArgument).ToArray());
+                _outOffsets = RawDataOffsetCalculator.CalculateTipc(args.Where(x => x.Type == CommandArgType.OutArgument).ToArray());
+            }
+            
             _bufferRanges = new PointerAndSize[args.Length];
         }
 
@@ -149,6 +158,7 @@ namespace Ryujinx.Horizon.Sdk.Sf
 
                 HipcBufferFlags flags = _args[i].BufferFlags;
                 bool isMapAlias;
+                bool isAutoSelect = false;
 
                 if ((flags & HipcBufferFlags.MapAlias) != 0)
                 {
@@ -165,12 +175,25 @@ namespace Ryujinx.Horizon.Sdk.Sf
                         : context.Request.Data.ReceiveBuffers[recvMapAliasIndex];
 
                     isMapAlias = descriptor.Address != 0UL;
+                    isAutoSelect = true;
                 }
 
                 isBufferMapAlias[i] = isMapAlias;
 
                 if (isMapAlias)
                 {
+                    if (isAutoSelect)
+                    {
+                        if ((flags & HipcBufferFlags.In) != 0)
+                        {
+                            sendPointerIndex++;
+                        }
+                        else if ((flags & HipcBufferFlags.FixedSize) == 0)
+                        {
+                            unfixedRecvPointerIndex++;
+                        }
+                    }
+                    
                     HipcBufferDescriptor descriptor = (flags & HipcBufferFlags.In) != 0
                         ? context.Request.Data.SendBuffers[sendMapAliasIndex++]
                         : context.Request.Data.ReceiveBuffers[recvMapAliasIndex++];
@@ -186,6 +209,8 @@ namespace Ryujinx.Horizon.Sdk.Sf
                 {
                     if ((flags & HipcBufferFlags.In) != 0)
                     {
+                        if (isAutoSelect) sendMapAliasIndex++;
+                        
                         HipcStaticDescriptor descriptor = context.Request.Data.SendStatics[sendPointerIndex++];
                         ulong address = descriptor.Address;
                         ulong size = descriptor.Size;
@@ -199,6 +224,8 @@ namespace Ryujinx.Horizon.Sdk.Sf
                     }
                     else /* if (flags & HipcBufferFlags.Out)) */
                     {
+                        if (isAutoSelect) recvMapAliasIndex++;
+                        
                         ulong size;
 
                         if ((flags & HipcBufferFlags.FixedSize) != 0)
@@ -221,12 +248,12 @@ namespace Ryujinx.Horizon.Sdk.Sf
 
             if (!mapAliasBuffersValid)
             {
-                return HipcResult.InvalidCmifRequest;
+                return (Result)HipcResult.InvalidCmifRequest;
             }
 
             if (_outPointerBuffersCount != 0 && pointerBufferTail > pointerBufferHead)
             {
-                return HipcResult.PointerBufferTooSmall;
+                return (Result)HipcResult.PointerBufferTooSmall;
             }
 
             return Result.Success;
@@ -301,6 +328,18 @@ namespace Ryujinx.Horizon.Sdk.Sf
                 (byte)_inObjectsCount,
                 (byte)_outObjectsCount);
         }
+        
+        public override ServerMessageRuntimeMetadata GetTipcRuntimeMetadata()
+        {
+            return new ServerMessageRuntimeMetadata(
+                (ushort)InRawDataSize,
+                (ushort)OutRawDataSize,
+                0,
+                0,
+                (byte)_inObjectsCount,
+                (byte)_outObjectsCount,
+                tipc: true);
+        }
 
         public override Result PrepareForProcess(ref ServiceDispatchContext context, ServerMessageRuntimeMetadata runtimeMetadata)
         {
@@ -319,7 +358,12 @@ namespace Ryujinx.Horizon.Sdk.Sf
 
             requestValid &= rawSizeInBytes >= commandRawSize;
 
-            return requestValid ? Result.Success : HipcResult.InvalidCmifRequest;
+            if (requestValid)
+            {
+                return Result.Success;
+            }
+            
+            return (Result)HipcResult.InvalidCmifRequest;
         }
 
         public Result GetInObjects(ServerMessageProcessor processor, Span<IServiceObject> objects)
@@ -332,7 +376,7 @@ namespace Ryujinx.Horizon.Sdk.Sf
             ServiceObjectHolder[] inObjects = new ServiceObjectHolder[objects.Length];
             Result result = processor.GetInObjects(inObjects);
 
-            if (result.IsFailure)
+            if (result.IsFailure())
             {
                 return result;
             }
@@ -357,7 +401,7 @@ namespace Ryujinx.Horizon.Sdk.Sf
 
         public override Result GetInObjects(Span<ServiceObjectHolder> inObjects)
         {
-            return SfResult.NotSupported;
+            return (Result)CmifResult.NotSupported;
         }
 
         public override HipcMessageData PrepareForReply(scoped ref ServiceDispatchContext context, out Span<byte> outRawData, ServerMessageRuntimeMetadata runtimeMetadata)
@@ -373,10 +417,25 @@ namespace Ryujinx.Horizon.Sdk.Sf
 
             return response;
         }
+        
+        public override HipcMessageData PrepareForTipcReply(scoped ref ServiceDispatchContext context, out Span<byte> outRawData, ServerMessageRuntimeMetadata runtimeMetadata)
+        {
+            int rawDataSize = OutRawDataSize + 4;
+            HipcMessageData response = HipcMessage.WriteResponse(
+                context.OutMessageBuffer,
+                _outPointerBuffersCount,
+                (BitUtils.AlignUp(rawDataSize, 4)) / sizeof(uint),
+                _outCopyHandlesCount,
+                _outMoveHandlesCount + runtimeMetadata.OutObjectsCount,
+                context.Request.Meta.Type);
+            outRawData = MemoryMarshal.Cast<uint, byte>(response.DataWords);
+
+            return response;
+        }
 
         public override void PrepareForErrorReply(scoped ref ServiceDispatchContext context, out Span<byte> outRawData, ServerMessageRuntimeMetadata runtimeMetadata)
         {
-            int rawDataSize = runtimeMetadata.OutHeadersSize;
+            int rawDataSize = OutRawDataSize + runtimeMetadata.OutHeadersSize;
             HipcMessageData response = HipcMessage.WriteResponse(
                 context.OutMessageBuffer,
                 0,
@@ -386,6 +445,20 @@ namespace Ryujinx.Horizon.Sdk.Sf
 
             outRawData = MemoryMarshal.Cast<uint, byte>(response.DataWords);
         }
+        
+        public override void PrepareForTipcErrorReply(scoped ref ServiceDispatchContext context, out Span<byte> outRawData, ServerMessageRuntimeMetadata runtimeMetadata)
+        {
+            int rawDataSize = OutRawDataSize + 4;
+            HipcMessageData response = HipcMessage.WriteResponse(
+                context.OutMessageBuffer,
+                0,
+                BitUtils.AlignUp(rawDataSize, 4) / sizeof(uint),
+                0,
+                0);
+
+            outRawData = MemoryMarshal.Cast<uint, byte>(response.DataWords);
+        }
+
 
         public static void SetOutObjects(ref ServiceDispatchContext context, HipcMessageData response, Span<IServiceObject> objects)
         {

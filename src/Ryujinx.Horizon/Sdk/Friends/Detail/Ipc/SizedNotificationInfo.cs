@@ -1,4 +1,4 @@
-using Ryujinx.Horizon.Sdk.Account;
+using Ryujinx.Horizon.Sdk.Account.Types;
 using System.Runtime.InteropServices;
 
 namespace Ryujinx.Horizon.Sdk.Friends.Detail.Ipc

@@ -7,14 +7,14 @@ namespace Ryujinx.Horizon.Sdk.Sf
     class BufferAttribute : Attribute
     {
         public HipcBufferFlags Flags { get; }
-        public ushort FixedSize { get; }
+        public uint FixedSize { get; }
 
         public BufferAttribute(HipcBufferFlags flags)
         {
             Flags = flags;
         }
 
-        public BufferAttribute(HipcBufferFlags flags, ushort fixedSize)
+        public BufferAttribute(HipcBufferFlags flags, uint fixedSize)
         {
             Flags = flags | HipcBufferFlags.FixedSize;
             FixedSize = fixedSize;

@@ -6,6 +6,8 @@ using Ryujinx.Common.Configuration.Multiplayer;
 using Ryujinx.Common.Logging;
 using Ryujinx.Common.Utilities;
 using Ryujinx.HLE;
+using Ryujinx.Horizon;
+using Ryujinx.Horizon.Kernel.Memory;
 using System;
 using System.Collections.Generic;
 using System.IO;

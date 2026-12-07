@@ -1,10 +1,10 @@
 using Ryujinx.Horizon.Sdk.OsTypes;
 using Ryujinx.Horizon.Sdk.Sf.Cmif;
-using Ryujinx.Horizon.Sdk.Sm;
+using Ryujinx.Horizon.Sdk.Sm.Types;
 
 namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 {
-    class Server : MultiWaitHolderOfHandle
+    public class Server : MultiWaitHolderOfHandle
     {
         public int PortIndex { get; }
         public int PortHandle { get; }

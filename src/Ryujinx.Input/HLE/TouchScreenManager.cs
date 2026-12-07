@@ -1,6 +1,7 @@
 using Ryujinx.HLE;
-using Ryujinx.HLE.HOS.Services.Hid;
-using Ryujinx.HLE.HOS.Services.Hid.Types.SharedMemory.TouchScreen;
+using Ryujinx.Horizon.Sdk.Hid.Types;
+using Ryujinx.Horizon.Sdk.Hid.Types.SharedMemory.TouchScreen;
+using Ryujinx.Horizon.Services.Hid;
 using System;
 using System.Numerics;
 
@@ -9,17 +10,11 @@ namespace Ryujinx.Input.HLE
     public class TouchScreenManager : IDisposable
     {
         private readonly IMouse _mouse;
-        private Switch _device;
         private bool _wasClicking;
 
         public TouchScreenManager(IMouse mouse)
         {
             _mouse = mouse;
-        }
-
-        public void Initialize(Switch device)
-        {
-            _device = device;
         }
 
         public bool Update(bool isFocused, bool isClicking = false, float aspectRatio = 0)
@@ -45,13 +40,13 @@ namespace Ryujinx.Input.HLE
                         Angle = 90,
                     };
 
-                    _device.Hid.Touchscreen.Update(currentPoint);
+                    HidService.HidImpl.Touchscreen.Update(currentPoint);
 
                 }
 
                 _wasClicking = false;
 
-                _device.Hid.Touchscreen.Update();
+                HidService.HidImpl.Touchscreen.Update();
 
                 return false;
             }
@@ -85,7 +80,7 @@ namespace Ryujinx.Input.HLE
                     Angle = 90,
                 };
 
-                _device.Hid.Touchscreen.Update(currentPoint);
+                HidService.HidImpl.Touchscreen.Update(currentPoint);
 
                 _wasClicking = isClicking;
 

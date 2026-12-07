@@ -4,8 +4,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Ryujinx.Ava.UI.Controls;
 using Ryujinx.Ava.UI.ViewModels;
 using Ryujinx.Ava.UI.Views.User;
-using Ryujinx.HLE.HOS.Services.Account.Acc;
-using Profile = Ryujinx.HLE.HOS.Services.Account.Acc.UserProfile;
+using Ryujinx.Horizon.Sdk.Account;
+using Ryujinx.Horizon.Sdk.Account.Types;
+using Profile = Ryujinx.Horizon.Sdk.Account.Types.UserProfile;
 
 namespace Ryujinx.Ava.UI.Models
 {
@@ -20,7 +21,7 @@ namespace Ryujinx.Ava.UI.Models
         public partial string Name { get; set; }
 
         [ObservableProperty]
-        public partial UserId UserId { get; set; }
+        public partial Uid UserId { get; set; }
 
         [ObservableProperty]
         public partial bool IsPointerOver { get; set; }

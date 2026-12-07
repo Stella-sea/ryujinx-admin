@@ -1,6 +1,6 @@
 using Gommon;
 using Ryujinx.Common.Logging;
-using Ryujinx.HLE.HOS.Kernel.Memory;
+using Ryujinx.Horizon.Kernel.Memory;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -93,7 +93,7 @@ namespace Ryujinx.HLE.Debugger
             if (GThreadId == null)
                 return "No thread selected\n";
 
-            return Process?.Debugger?.GetGuestStackTrace(DebugProcess.GetThread(GThreadId.Value)) ?? "No application process found\n"; 
+            return GetProcess()?.ProcessDebugger?.GetGuestStackTrace(GetDebugProcess().GetThread(GThreadId.Value)) ?? "No application process found\n"; 
         }
 
         public string GetRegisters()
@@ -101,15 +101,15 @@ namespace Ryujinx.HLE.Debugger
             if (GThreadId == null)
                 return "No thread selected\n";
 
-            return Process?.Debugger?.GetCpuRegisterPrintout(DebugProcess.GetThread(GThreadId.Value)) ?? "No application process found\n";
+            return GetProcess()?.ProcessDebugger?.GetCpuRegisterPrintout(GetDebugProcess().GetThread(GThreadId.Value)) ?? "No application process found\n";
         }
 
         public string GetMinidump()
         {
-            if (Process is not { } kProcess)
+            if (GetProcess() is not { } kProcess)
                 return "No application process found\n";
 
-            if (kProcess.Debugger is not { } debugger)
+            if (kProcess.ProcessDebugger is not HleProcessDebugger debugger)
                 return "Error getting minidump: debugger is null\n";
 
             string response = debugger.GetMinidump();
@@ -122,10 +122,10 @@ namespace Ryujinx.HLE.Debugger
         {
             try
             {
-                if (Process is not { } kProcess)
+                if (GetProcess() is not { } kProcess)
                     return "No application process found\n";
 
-                return kProcess.Debugger?.GetProcessInfoPrintout() 
+                return ((HleProcessDebugger)kProcess.ProcessDebugger)?.GetProcessInfoPrintout() 
                        ?? "Error getting process info: debugger is null\n";
             }
             catch (Exception e)
@@ -137,7 +137,7 @@ namespace Ryujinx.HLE.Debugger
 
         public string GetMemoryMappings(string arguments)
         {
-            if (Process?.MemoryManager is not { } memoryManager)
+            if (GetProcess()?.MemoryManager is not { } memoryManager)
             {
                 return "No application process found\n";
             }
@@ -200,7 +200,7 @@ namespace Ryujinx.HLE.Debugger
 
         public string GetMemoryMapping(string arguments)
         {
-            if (Process?.MemoryManager is not { } memoryManager)
+            if (GetProcess()?.MemoryManager is not { } memoryManager)
             {
                 return "No application process found\n";
             }

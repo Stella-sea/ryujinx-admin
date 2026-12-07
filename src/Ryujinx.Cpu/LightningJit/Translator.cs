@@ -13,8 +13,11 @@ using System.Threading;
 
 namespace Ryujinx.Cpu.LightningJit
 {
-    class Translator : IDisposable
+    public class Translator : IDisposable
     {
+        [ThreadStatic] 
+        private static Translator _translator;
+        
         // Should be enabled on platforms that enforce W^X.
         private static bool IsNoWxPlatform => false;
 
@@ -70,6 +73,8 @@ namespace Ryujinx.Cpu.LightningJit
 
         public void Execute(State.ExecutionContext context, ulong address)
         {
+            _translator = this;
+            
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             NativeInterface.RegisterThread(context, Memory, this);
@@ -78,6 +83,19 @@ namespace Ryujinx.Cpu.LightningJit
 
             NativeInterface.UnregisterThread();
             _noWxCache?.ClearEntireThreadLocalCache();
+        }
+        
+        public static bool TryForceFinishExecution()
+        {
+            if (_translator is null)
+            {
+                return false;
+            }
+            
+            NativeInterface.UnregisterThread();
+            _translator._noWxCache?.ClearEntireThreadLocalCache();
+
+            return true;
         }
 
         internal nint GetOrTranslatePointer(nint framePointer, ulong address, ExecutionMode mode)

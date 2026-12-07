@@ -1,5 +1,6 @@
 using Ryujinx.Audio.Integration;
-using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Kernel.SupervisorCall;
+using Ryujinx.Horizon.Results;
 using Ryujinx.Horizon.Sdk.OsTypes;
 using System;
 
@@ -8,24 +9,24 @@ namespace Ryujinx.Horizon.Sdk.Audio
     class AudioEvent : IWritableEvent, IDisposable
     {
         private SystemEventType _systemEvent;
-        private readonly IExternalEvent _externalEvent;
+        private readonly ExternalEvent? _externalEvent;
 
         public AudioEvent()
         {
-            Os.CreateSystemEvent(out _systemEvent, EventClearMode.ManualClear, interProcess: true);
+            Os.CreateSystemEvent(out _systemEvent, EventClearMode.ManualClear, interProcess: true).AbortOnFailure();
 
             // We need to do this because the event will be signalled from a different thread.
-            _externalEvent = HorizonStatic.Syscall.GetExternalEvent(Os.GetWritableHandleOfSystemEvent(ref _systemEvent));
+            _externalEvent = Syscall.GetExternalEvent(Os.GetWritableHandleOfSystemEvent(ref _systemEvent));
         }
 
         public void Signal()
         {
-            _externalEvent.Signal();
+            _externalEvent?.Signal();
         }
 
         public void Clear()
         {
-            _externalEvent.Clear();
+            _externalEvent?.Clear();
         }
 
         public int GetReadableHandle()

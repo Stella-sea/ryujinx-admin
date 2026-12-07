@@ -22,9 +22,10 @@ using Ryujinx.Common.GraphicsDriver;
 using Ryujinx.Common.Helper;
 using Ryujinx.Graphics.GAL;
 using Ryujinx.Graphics.Vulkan;
-using Ryujinx.HLE;
-using Ryujinx.HLE.FileSystem;
-using Ryujinx.HLE.HOS.Services.Time.TimeZone;
+using Ryujinx.Horizon.Kernel.Memory;
+using Ryujinx.Horizon.Sdk.Fssrv.Impl;
+using Ryujinx.Horizon.Sdk.Ncm.Impl;
+using Ryujinx.Horizon.Sdk.Timesrv.TimeZone;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -39,7 +40,6 @@ namespace Ryujinx.Ava.UI.ViewModels
     public partial class SettingsViewModel : BaseModel
     {
         private readonly VirtualFileSystem _virtualFileSystem;
-        private readonly ContentManager _contentManager;
         private TimeZoneContentManager _timeZoneContentManager;
 
         private readonly List<string> _validTzRegions;
@@ -461,10 +461,9 @@ namespace Ryujinx.Ava.UI.ViewModels
             }
         }
 
-        public SettingsViewModel(VirtualFileSystem virtualFileSystem, ContentManager contentManager) : this()
+        public SettingsViewModel(VirtualFileSystem virtualFileSystem) : this()
         {
             _virtualFileSystem = virtualFileSystem;
-            _contentManager = contentManager;
 
             if (Program.PreviewerDetached)
             {
@@ -476,7 +475,6 @@ namespace Ryujinx.Ava.UI.ViewModels
 
         public SettingsViewModel(
             VirtualFileSystem virtualFileSystem,
-            ContentManager contentManager,
             bool gameRunning,
             string gamePath,
             string gameName,
@@ -485,7 +483,6 @@ namespace Ryujinx.Ava.UI.ViewModels
             bool customConfig) : this()
         {
             _virtualFileSystem = virtualFileSystem;
-            _contentManager = contentManager;
 
             if (gameIconData is { Length: > 0 })
             {
@@ -598,7 +595,7 @@ namespace Ryujinx.Ava.UI.ViewModels
         {
             _timeZoneContentManager = new TimeZoneContentManager();
 
-            _timeZoneContentManager.InitializeInstance(_virtualFileSystem, _contentManager, IntegrityCheckLevel.None);
+            _timeZoneContentManager.InitializeInstance(_virtualFileSystem, IntegrityCheckLevel.None);
 
             foreach ((int offset, string location, string abbr) in _timeZoneContentManager.ParseTzOffsets())
             {

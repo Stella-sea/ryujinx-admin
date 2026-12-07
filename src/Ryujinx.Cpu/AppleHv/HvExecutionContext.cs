@@ -75,7 +75,6 @@ namespace Ryujinx.Cpu.AppleHv
         /// <inheritdoc/>
         public bool Running { get; private set; }
 
-        private readonly ICounter _counter;
         private readonly IHvExecutionContext _shadowContext;
         private IHvExecutionContext _impl;
         private int _shouldStep;
@@ -86,9 +85,8 @@ namespace Ryujinx.Cpu.AppleHv
         private int _syncCounter;
         private int _strongSyncCounter;
 
-        public HvExecutionContext(ICounter counter, ExceptionCallbacks exceptionCallbacks)
+        public HvExecutionContext(ExceptionCallbacks exceptionCallbacks)
         {
-            _counter = counter;
             _shadowContext = new HvExecutionContextShadow();
             _impl = _shadowContext;
             _exceptionCallbacks = exceptionCallbacks;
@@ -338,10 +336,10 @@ namespace Ryujinx.Cpu.AppleHv
                 switch ((esr >> 1) & 0x1ffe0f)
                 {
                     case 0b11_000_011_1110_00000_0000: // CNTFRQ_EL0
-                        WriteRt(rt, _counter.Frequency);
+                        WriteRt(rt, TickSource.Frequency);
                         break;
                     case 0b11_001_011_1110_00000_0000: // CNTPCT_EL0
-                        WriteRt(rt, _counter.Counter);
+                        WriteRt(rt, TickSource.Count);
                         break;
                     default:
                         throw new Exception($"Unhandled system register read with ESR 0x{esr:X}");

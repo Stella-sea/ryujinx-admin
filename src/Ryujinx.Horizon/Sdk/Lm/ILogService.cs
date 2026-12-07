@@ -1,6 +1,6 @@
-using Ryujinx.Horizon.Common;
-using Ryujinx.Horizon.LogManager.Ipc;
+using Ryujinx.Horizon.Results;
 using Ryujinx.Horizon.Sdk.Sf;
+using Ryujinx.Horizon.Services.LogManager.Ipc;
 
 namespace Ryujinx.Horizon.Sdk.Lm
 {

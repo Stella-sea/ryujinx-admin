@@ -18,9 +18,11 @@ using Ryujinx.Ava.UI.Windows;
 using Ryujinx.Ava.Utilities;
 using Ryujinx.Common.Helper;
 using Ryujinx.Common.Logging;
-using Ryujinx.HLE.FileSystem;
-using Ryujinx.HLE.HOS.Services.Account.Acc;
 using Ryujinx.HLE.Loaders.Processes.Extensions;
+using Ryujinx.Horizon.Sdk.Account.Impl;
+using Ryujinx.Horizon.Sdk.Fssrv.Impl;
+using Ryujinx.Horizon.Sdk.Ncm.Impl;
+using Ryujinx.Horizon.Services.Account;
 using System;
 using System.Buffers;
 using System.IO;
@@ -34,14 +36,12 @@ namespace Ryujinx.Ava.Common
     internal static class ApplicationHelper
     {
         private static HorizonClient _horizonClient;
-        private static AccountManager _accountManager;
         private static VirtualFileSystem _virtualFileSystem;
 
-        public static void Initialize(VirtualFileSystem virtualFileSystem, AccountManager accountManager, HorizonClient horizonClient)
+        public static void Initialize(VirtualFileSystem virtualFileSystem, HorizonClient horizonClient)
         {
             _virtualFileSystem = virtualFileSystem;
             _horizonClient = horizonClient;
-            _accountManager = accountManager;
         }
 
         private static bool TryFindSaveData(string titleName, ulong titleId, BlitStruct<ApplicationControlProperty> controlHolder, in SaveDataFilter filter, out ulong saveDataId)
@@ -68,7 +68,7 @@ namespace Ryujinx.Ava.Common
                     Logger.Warning?.Print(LogClass.Application, "No control file was found for this game. Using a dummy one instead. This may cause inaccuracies in some games.");
                 }
 
-                Uid user = _accountManager.LastOpenedUser.UserId.ToLibHacUid();
+                Uid user = AccountService.AccountManager.LastOpenedUser.UserId.ToLibHacUid();
 
                 result = _horizonClient.Fs.EnsureApplicationSaveData(out _, new ApplicationId(titleId), in control, in user);
                 if (result.IsFailure())

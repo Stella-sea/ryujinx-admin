@@ -62,11 +62,6 @@ namespace Ryujinx.Audio.Renderer.Server
         private IHardwareDeviceDriver _deviceDriver;
 
         /// <summary>
-        /// Tick source used to measure elapsed time.
-        /// </summary>
-        public ITickSource TickSource { get; }
-
-        /// <summary>
         /// The <see cref="AudioProcessor"/> instance associated to this manager.
         /// </summary>
         public AudioProcessor Processor { get; }
@@ -79,11 +74,9 @@ namespace Ryujinx.Audio.Renderer.Server
         /// <summary>
         /// Create a new <see cref="AudioRendererManager"/>.
         /// </summary>
-        /// <param name="tickSource">Tick source used to measure elapsed time.</param>
-        public AudioRendererManager(ITickSource tickSource)
+        public AudioRendererManager()
         {
             Processor = new AudioProcessor();
-            TickSource = tickSource;
             _sessionIds = new int[Constants.AudioRendererSessionCountMax];
             _sessions = new AudioRenderSystem[Constants.AudioRendererSessionCountMax];
             _activeSessionCount = 0;

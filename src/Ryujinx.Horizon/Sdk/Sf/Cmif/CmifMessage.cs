@@ -1,4 +1,4 @@
-using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Results;
 using Ryujinx.Horizon.Sdk.Sf.Hipc;
 using System;
 using System.Runtime.CompilerServices;
@@ -111,10 +111,10 @@ namespace Ryujinx.Horizon.Sdk.Sf.Cmif
             {
                 response = default;
 
-                return SfResult.InvalidOutHeader;
+                return (Result)CmifResult.InvalidOutHeader;
             }
 
-            if (header.Result.IsFailure)
+            if (header.Result.IsFailure())
             {
                 response = default;
 

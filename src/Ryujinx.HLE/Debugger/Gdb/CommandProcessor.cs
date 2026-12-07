@@ -1,7 +1,8 @@
 using Gommon;
 using Ryujinx.Common;
 using Ryujinx.Common.Logging;
-using Ryujinx.HLE.HOS.Kernel.Threading;
+using Ryujinx.Horizon.Kernel.Process;
+using Ryujinx.Horizon.Kernel.Threading;
 using System.Linq;
 using System.Text;
 
@@ -13,7 +14,7 @@ namespace Ryujinx.HLE.Debugger.Gdb
 
         private Debugger Debugger => Commands.Debugger;
         private BreakpointManager BreakpointManager => Commands.Debugger.BreakpointManager;
-        private IDebuggableProcess DebugProcess => Commands.Debugger.DebugProcess;
+        private IDebuggableProcess DebugProcess => Commands.Debugger.GetDebugProcess();
 
         public GdbCommandProcessor(GdbCommands commands)
         {

@@ -1,4 +1,5 @@
-using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Kernel.SupervisorCall;
+using Ryujinx.Horizon.Results;
 using System;
 
 namespace Ryujinx.Horizon.Sdk.Sf.Hipc
@@ -35,11 +36,11 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 
             handles[0] = sessionHandle;
 
-            ReadOnlySpan<byte> tlsSpan = HorizonStatic.AddressSpace.GetSpan(HorizonStatic.ThreadContext.TlsAddress, TlsMessageBufferSize);
+            ReadOnlySpan<byte> tlsSpan = Horizon.GetCurrentProcess().CpuMemory.GetSpan(Horizon.CurrentThread.ThreadContext.TlsAddress, TlsMessageBufferSize);
 
             if (messageBuffer == tlsSpan)
             {
-                return HorizonStatic.Syscall.ReplyAndReceive(out _, handles, 0, -1L);
+                return Syscall.ReplyAndReceive(out _, handles, 0, -1L);
             }
 
             throw new NotImplementedException();
@@ -56,11 +57,11 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 
         private static Result ReplyImpl(int sessionHandle, ReadOnlySpan<byte> messageBuffer)
         {
-            ReadOnlySpan<byte> tlsSpan = HorizonStatic.AddressSpace.GetSpan(HorizonStatic.ThreadContext.TlsAddress, TlsMessageBufferSize);
+            ReadOnlySpan<byte> tlsSpan = Horizon.GetCurrentProcess().CpuMemory.GetSpan(Horizon.CurrentThread.ThreadContext.TlsAddress, TlsMessageBufferSize);
 
             if (messageBuffer == tlsSpan)
             {
-                return HorizonStatic.Syscall.ReplyAndReceive(out _, ReadOnlySpan<int>.Empty, sessionHandle, 0);
+                return Syscall.ReplyAndReceive(out _, ReadOnlySpan<int>.Empty, sessionHandle, 0);
             }
 
             throw new NotImplementedException();
@@ -68,11 +69,11 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 
         public static Result CreateSession(out int serverHandle, out int clientHandle)
         {
-            Result result = HorizonStatic.Syscall.CreateSession(out serverHandle, out clientHandle, false, null);
+            Result result = Syscall.CreateSession(out serverHandle, out clientHandle, false, null);
 
             if (result == KernelResult.OutOfResource)
             {
-                return HipcResult.OutOfSessions;
+                return (Result)HipcResult.OutOfSessions;
             }
 
             return result;

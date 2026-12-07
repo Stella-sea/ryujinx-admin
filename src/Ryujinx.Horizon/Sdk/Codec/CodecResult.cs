@@ -1,16 +1,15 @@
-using Ryujinx.Horizon.Common;
-
 namespace Ryujinx.Horizon.Sdk.Codec
 {
-    static class CodecResult
+    enum CodecResult
     {
-        private const int ModuleId = 111;
+        ModuleId = 111,
+        ErrorCodeShift = 9,
 
-        public static Result InvalidLength => new(ModuleId, 3);
-        public static Result OpusBadArg => new(ModuleId, 130);
-        public static Result OpusInvalidPacket => new(ModuleId, 133);
-        public static Result InvalidNumberOfStreams => new(ModuleId, 1000);
-        public static Result InvalidSampleRate => new(ModuleId, 1001);
-        public static Result InvalidChannelCount => new(ModuleId, 1002);
+        InvalidLength = (3 << ErrorCodeShift) | ModuleId,
+        OpusBadArg = (130 << ErrorCodeShift) | ModuleId,
+        OpusInvalidPacket = (133 << ErrorCodeShift) | ModuleId,
+        InvalidNumberOfStreams = (1000 << ErrorCodeShift) | ModuleId,
+        InvalidSampleRate = (1001 << ErrorCodeShift) | ModuleId,
+        InvalidChannelCount = (1002 << ErrorCodeShift) | ModuleId
     }
 }

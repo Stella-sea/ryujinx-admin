@@ -1,24 +1,27 @@
 using Ryujinx.Common.Memory;
+using System;
 using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Ryujinx.Horizon.Sdk.Settings.System
 {
     [StructLayout(LayoutKind.Sequential, Size = 0x80)]
-    struct DeviceNickName
+    public struct DeviceNickName
     {
-        public Array128<byte> Value;
+        private Array128<byte> _data;
+        
+        public Span<byte> Data => _data.AsSpan();
 
         public DeviceNickName(string value)
         {
-            int bytesWritten = Encoding.ASCII.GetBytes(value, Value.AsSpan());
+            int bytesWritten = Encoding.ASCII.GetBytes(value, _data.AsSpan());
             if (bytesWritten < 128)
             {
-                Value[bytesWritten] = 0;
+                _data[bytesWritten] = 0;
             }
             else
             {
-                Value[127] = 0;
+                _data[127] = 0;
             }
         }
     }

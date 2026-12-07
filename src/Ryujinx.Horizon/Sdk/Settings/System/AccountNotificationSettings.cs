@@ -1,4 +1,4 @@
-using Ryujinx.Horizon.Sdk.Account;
+using Ryujinx.Horizon.Sdk.Account.Types;
 
 namespace Ryujinx.Horizon.Sdk.Settings.System
 {

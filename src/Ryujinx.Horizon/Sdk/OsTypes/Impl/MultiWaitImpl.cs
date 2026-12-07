@@ -1,12 +1,14 @@
 using Ryujinx.Common;
-using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Kernel.SupervisorCall;
+using Ryujinx.Horizon.Kernel.Threading;
+using Ryujinx.Horizon.Results;
 using System;
 using System.Collections.Generic;
 using System.Threading;
 
 namespace Ryujinx.Horizon.Sdk.OsTypes.Impl
 {
-    class MultiWaitImpl
+    public class MultiWaitImpl
     {
         private const int WaitTimedOut = -1;
         private const int WaitCancelled = -2;
@@ -16,7 +18,7 @@ namespace Ryujinx.Horizon.Sdk.OsTypes.Impl
 
         private readonly Lock _lock = new();
 
-        private int _waitingThreadHandle;
+        private KThread _waitingThread;
 
         private MultiWaitHolderBase _signaledHolder;
         
@@ -57,7 +59,7 @@ namespace Ryujinx.Horizon.Sdk.OsTypes.Impl
         public MultiWaitHolderBase WaitAnyImpl(bool infinite, long timeout)
         {
             _signaledHolder = null;
-            _waitingThreadHandle = Os.GetCurrentThreadHandle();
+            _waitingThread = Horizon.CurrentThread;
 
             MultiWaitHolderBase result = LinkHoldersToObjectList();
 
@@ -72,7 +74,7 @@ namespace Ryujinx.Horizon.Sdk.OsTypes.Impl
             result ??= WaitAnyHandleImpl(infinite, timeout);
 
             UnlinkHoldersFromObjectsList();
-            _waitingThreadHandle = 0;
+            _waitingThread = null;
 
             return result;
         }
@@ -211,7 +213,7 @@ namespace Ryujinx.Horizon.Sdk.OsTypes.Impl
 
         private static int WaitSynchronization(ReadOnlySpan<int> handles, long timeout)
         {
-            Result result = HorizonStatic.Syscall.WaitSynchronization(out int index, handles, timeout);
+            Result result = Syscall.WaitSynchronization(out int index, handles, timeout);
 
             if (result == KernelResult.TimedOut)
             {
@@ -234,7 +236,7 @@ namespace Ryujinx.Horizon.Sdk.OsTypes.Impl
                 if (_signaledHolder == null)
                 {
                     _signaledHolder = holder;
-                    HorizonStatic.Syscall.CancelSynchronization(_waitingThreadHandle).AbortOnFailure();
+                    _waitingThread.CancelSynchronization();
                 }
             }
         }

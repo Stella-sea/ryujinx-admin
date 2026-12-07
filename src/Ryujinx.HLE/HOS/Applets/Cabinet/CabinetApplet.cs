@@ -1,10 +1,15 @@
 using Ryujinx.Common.Logging;
 using Ryujinx.Common.Memory;
-using Ryujinx.HLE.HOS.Services.Am.AppletAE;
-using Ryujinx.HLE.HOS.Services.Hid;
-using Ryujinx.HLE.HOS.Services.Hid.HidServer;
-using Ryujinx.HLE.HOS.Services.Nfc.Nfp;
-using Ryujinx.HLE.HOS.Services.Nfc.Nfp.NfpManager;
+using Ryujinx.Horizon.Results;
+using Ryujinx.Horizon.Sdk.Am.Types;
+using Ryujinx.Horizon.Sdk.Hid;
+using Ryujinx.Horizon.Sdk.Hid.Types.Npad;
+using Ryujinx.Horizon.Sdk.Nfc.Nfp;
+using Ryujinx.Horizon.Sdk.Nfc.Nfp.Types;
+using Ryujinx.Horizon.Sdk.Nfc.Types;
+using Ryujinx.Horizon.Sdk.Xcd.Types;
+using Ryujinx.Horizon.Services.AppletManager;
+using Ryujinx.Horizon.Services.Nfc;
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -14,17 +19,11 @@ namespace Ryujinx.HLE.HOS.Applets.Cabinet
 {
     internal unsafe class CabinetApplet : IApplet
     {
-        private readonly Horizon _system;
         private AppletSession _normalSession;
 
         public event EventHandler AppletStateChanged;
 
-        public CabinetApplet(Horizon system)
-        {
-            _system = system;
-        }
-
-        public ResultCode Start(AppletSession normalSession, AppletSession interactiveSession)
+        public Result Start(AppletSession normalSession, AppletSession interactiveSession)
         {
             _normalSession = normalSession;
 
@@ -64,15 +63,15 @@ namespace Ryujinx.HLE.HOS.Applets.Cabinet
             _normalSession.Push(BuildResponse(returnValue));
             AppletStateChanged?.Invoke(this, null);
 
-            _system.ReturnFocus();
+            AmService.AppletManager.ReturnFocus();
 
-            return ResultCode.Success;
+            return Result.Success;
         }
 
-        public ResultCode GetResult()
+        public Result GetResult()
         {
-            _system.Device.System.NfpDevices.RemoveAt(0);
-            return ResultCode.Success;
+            NfcService.NfcDevices.RemoveAt(0);
+            return Result.Success;
         }
 
         private static void StartFormatter(ref StartParamForAmiiboSettings startParam)
@@ -83,28 +82,28 @@ namespace Ryujinx.HLE.HOS.Applets.Cabinet
 
         private void StartNicknameAndOwnerSettings(ref StartParamForAmiiboSettings startParam)
         {
-            _system.Device.UIHandler.DisplayCabinetDialog(out string newName);
+            Switch.Current.UIHandler.DisplayCabinetDialog(out string newName);
             byte[] nameBytes = Encoding.UTF8.GetBytes(newName);
             Array41<byte> nickName = new();
             nameBytes.CopyTo(nickName.AsSpan());
             startParam.RegisterInfo.Nickname = nickName;
-            NfpDevice devicePlayer1 = new()
+            NfcDevice devicePlayer1 = new()
             {
                 NpadIdType = NpadIdType.Player1,
-                Handle = HidUtils.GetIndexFromNpadIdType(NpadIdType.Player1),
+                Handle = new DeviceHandle((ulong)HidUtils.GetIndexFromNpadIdType(NpadIdType.Player1)),
                 State = NfpDeviceState.SearchingForTag,
             };
-            _system.Device.System.NfpDevices.Add(devicePlayer1);
-            _system.Device.UIHandler.DisplayCabinetMessageDialog();
+            NfcService.NfcDevices.Add(devicePlayer1);
+            Switch.Current.UIHandler.DisplayCabinetMessageDialog();
             string amiiboId = string.Empty;
             bool scanned = false;
             while (!scanned)
             {
-                for (int i = 0; i < _system.Device.System.NfpDevices.Count; i++)
+                for (int i = 0; i < NfcService.NfcDevices.Count; i++)
                 {
-                    if (_system.Device.System.NfpDevices[i].State == NfpDeviceState.TagFound)
+                    if (NfcService.NfcDevices[i].State == NfpDeviceState.TagFound)
                     {
-                        amiiboId = _system.Device.System.NfpDevices[i].AmiiboId;
+                        amiiboId = NfcService.NfcDevices[i].AmiiboId;
                         scanned = true;
                     }
                 }
@@ -162,12 +161,6 @@ namespace Ryujinx.HLE.HOS.Applets.Cabinet
             public TagInfo TagInfo;
             public RegisterInfo RegisterInfo;
             public fixed byte IgnoredBySdknso[0x24];
-        }
-
-        [StructLayout(LayoutKind.Sequential, Pack = 1)]
-        public struct DeviceHandle
-        {
-            public ulong Handle;
         }
 
         public enum AmiiboSettingsReturnFlag : byte

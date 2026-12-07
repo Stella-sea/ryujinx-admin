@@ -3,7 +3,8 @@ using DynamicData;
 using DynamicData.Binding;
 using Ryujinx.Ava.Common.Locale;
 using Ryujinx.Ava.UI.Models;
-using Ryujinx.HLE.HOS.Services.Account.Acc;
+using Ryujinx.Horizon.Sdk.Account.Impl;
+using Ryujinx.Horizon.Services.Account;
 using System.Collections.ObjectModel;
 
 namespace Ryujinx.Ava.UI.ViewModels
@@ -25,13 +26,10 @@ namespace Ryujinx.Ava.UI.ViewModels
         [ObservableProperty]
         public partial ObservableCollection<SaveModel> Views { get; set; } = [];
 
-        private readonly AccountManager _accountManager;
+        public string SaveManagerHeading => LocaleManager.Instance.UpdateAndGetDynamicValue(LocaleKeys.SaveManagerHeading, AccountService.AccountManager.LastOpenedUser.Name, AccountService.AccountManager.LastOpenedUser.UserId);
 
-        public string SaveManagerHeading => LocaleManager.Instance.UpdateAndGetDynamicValue(LocaleKeys.SaveManagerHeading, _accountManager.LastOpenedUser.Name, _accountManager.LastOpenedUser.UserId);
-
-        public UserSaveManagerViewModel(AccountManager accountManager)
+        public UserSaveManagerViewModel()
         {
-            _accountManager = accountManager;
             PropertyChanged += (_, evt) =>
             {
                 if (evt.PropertyName is

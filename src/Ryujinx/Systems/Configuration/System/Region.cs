@@ -1,4 +1,5 @@
-using Ryujinx.HLE.HOS.SystemState;
+using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Sdk.Settings.Types;
 using System.Text.Json.Serialization;
 
 namespace Ryujinx.Ava.Systems.Configuration.System

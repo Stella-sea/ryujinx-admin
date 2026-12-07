@@ -1,4 +1,4 @@
-using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Results;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -136,7 +136,7 @@ namespace Ryujinx.Horizon.Sdk.Sf.Cmif
                     EntryManager.Entry entry = _manager._entryManager.AllocateEntry();
                     if (entry == null)
                     {
-                        return SfResult.OutOfDomainEntries;
+                        return (Result)CmifResult.OutOfDomainEntries;
                     }
 
                     DebugUtil.Assert(entry.Owner == null);

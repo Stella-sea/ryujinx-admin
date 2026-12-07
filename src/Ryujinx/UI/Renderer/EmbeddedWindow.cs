@@ -51,7 +51,7 @@ namespace Ryujinx.Ava.UI.Renderer
 
         protected virtual void OnWindowDestroyed() { }
 
-        public bool ToggleRenderDocCapture(Switch device)
+        public bool ToggleRenderDocCapture()
         {
             if (!RenderDoc.IsAvailable) return false;
 
@@ -63,7 +63,7 @@ namespace Ryujinx.Ava.UI.Renderer
                     return true;
                 }
             } 
-            else if (StartRenderDocCapture(device))
+            else if (StartRenderDocCapture())
             {
                 Logger.Info?.Print(LogClass.Application, "Starting RenderDoc capture.");
                 return true;
@@ -72,14 +72,14 @@ namespace Ryujinx.Ava.UI.Renderer
             return false;
         }
 
-        public bool StartRenderDocCapture(Switch device)
+        public bool StartRenderDocCapture()
         {
             if (!RenderDoc.IsAvailable) return false;
 
             if (RenderDoc.IsFrameCapturing) return false;
 
             RenderDoc.StartFrameCapture(nint.Zero, WindowHandle);
-            RenderDoc.SetCaptureTitle(TitleHelper.FormatRenderDocCaptureTitle(device.Processes.ActiveApplication, Program.Version));
+            RenderDoc.SetCaptureTitle(TitleHelper.FormatRenderDocCaptureTitle(Switch.Current.Processes.ActiveApplication, Program.Version));
 
             return true;
         }

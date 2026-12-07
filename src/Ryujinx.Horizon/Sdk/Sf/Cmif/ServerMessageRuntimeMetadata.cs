@@ -1,6 +1,6 @@
 namespace Ryujinx.Horizon.Sdk.Sf.Cmif
 {
-    readonly struct ServerMessageRuntimeMetadata
+    public readonly struct ServerMessageRuntimeMetadata
     {
         public ushort InDataSize { get; }
         public ushort OutDataSize { get; }
@@ -9,7 +9,9 @@ namespace Ryujinx.Horizon.Sdk.Sf.Cmif
         public byte InObjectsCount { get; }
         public byte OutObjectsCount { get; }
 
-        public int UnfixedOutPointerSizeOffset => InDataSize + InHeadersSize + 0x10;
+        private readonly bool _tipc;
+
+        public int UnfixedOutPointerSizeOffset => InDataSize + InHeadersSize + (_tipc ? 0 : 0x10);
 
         public ServerMessageRuntimeMetadata(
             ushort inDataSize,
@@ -17,7 +19,8 @@ namespace Ryujinx.Horizon.Sdk.Sf.Cmif
             byte inHeadersSize,
             byte outHeadersSize,
             byte inObjectsCount,
-            byte outObjectsCount)
+            byte outObjectsCount,
+            bool tipc = false)
         {
             InDataSize = inDataSize;
             OutDataSize = outDataSize;
@@ -25,6 +28,7 @@ namespace Ryujinx.Horizon.Sdk.Sf.Cmif
             OutHeadersSize = outHeadersSize;
             InObjectsCount = inObjectsCount;
             OutObjectsCount = outObjectsCount;
+            _tipc = tipc;
         }
     }
 }

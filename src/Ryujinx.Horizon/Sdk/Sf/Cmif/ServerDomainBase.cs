@@ -1,4 +1,4 @@
-using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Results;
 using System;
 
 namespace Ryujinx.Horizon.Sdk.Sf.Cmif

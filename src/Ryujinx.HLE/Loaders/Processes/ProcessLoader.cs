@@ -2,28 +2,28 @@ using LibHac.Common;
 using LibHac.Fs;
 using LibHac.Fs.Fsa;
 using LibHac.FsSystem;
-using LibHac.Ns;
 using LibHac.Tools.Fs;
 using LibHac.Tools.FsSystem;
 using LibHac.Tools.FsSystem.NcaUtils;
 using Ryujinx.Common;
 using Ryujinx.Common.Logging;
 using Ryujinx.Graphics.Gpu;
-using Ryujinx.HLE.HOS.SystemState;
-using Ryujinx.HLE.Loaders.Executables;
 using Ryujinx.HLE.Loaders.Processes.Extensions;
+using Ryujinx.Horizon;
+using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Kernel.Process;
+using Ryujinx.Horizon.Sdk.Ldr.Types.Executables;
+using Ryujinx.Horizon.Sdk.Ns.Types;
 using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.IO;
+using ApplicationControlProperty = LibHac.Ns.ApplicationControlProperty;
 using Path = System.IO.Path;
 
 namespace Ryujinx.HLE.Loaders.Processes
 {
     public class ProcessLoader
     {
-        private readonly Switch _device;
-
         private readonly ConcurrentDictionary<ulong, ProcessResult> _processesByPid;
 
         private ulong _latestPid;
@@ -44,7 +44,7 @@ namespace Ryujinx.HLE.Loaders.Processes
                     }
 
                     // Verify process still exists in kernel (authoritative source)
-                    if (!_device.System.KernelContext.Processes.TryGetValue(_latestPid, out HOS.Kernel.Process.KProcess? kernelProcess))
+                    if (!Switch.Current.System.Processes.TryGetValue(_latestPid, out KProcess? kernelProcess))
                     {
                         // Process no longer exists in kernel, clear stale state
                         Logger.Warning?.Print(LogClass.Loader,
@@ -61,8 +61,7 @@ namespace Ryujinx.HLE.Loaders.Processes
                     if (_processesByPid.TryGetValue(_latestPid, out ProcessResult? processResult))
                     {
                         // Additional check: verify process state
-                        if (kernelProcess.State == HOS.Kernel.Process.ProcessState.Exited ||
-                            kernelProcess.State == HOS.Kernel.Process.ProcessState.Exiting)
+                        if (kernelProcess.State is ProcessState.Terminated or ProcessState.Terminating)
                         {
                             Logger.Warning?.Print(LogClass.Loader,
                                 $"ActiveApplication PID {_latestPid} is in state {kernelProcess.State}, clearing");
@@ -87,9 +86,8 @@ namespace Ryujinx.HLE.Loaders.Processes
         }
 #nullable disable
 
-        public ProcessLoader(Switch device)
+        public ProcessLoader()
         {
-            _device = device;
             _processesByPid = new ConcurrentDictionary<ulong, ProcessResult>();
         }
 
@@ -113,7 +111,7 @@ namespace Ryujinx.HLE.Loaders.Processes
         public bool LoadXci(string path, ulong applicationId)
         {
             FileStream stream = new(path, FileMode.Open, FileAccess.Read);
-            Xci xci = new(_device.Configuration.VirtualFileSystem.KeySet, stream.AsStorage());
+            Xci xci = new(Switch.Current.FileSystem.KeySet, stream.AsStorage());
 
             if (!xci.HasPartition(XciPartitionType.Secure))
             {
@@ -122,7 +120,7 @@ namespace Ryujinx.HLE.Loaders.Processes
                 return false;
             }
 
-            (bool success, ProcessResult processResult) = xci.OpenPartition(XciPartitionType.Secure).TryLoad(_device, path, applicationId, out string errorMessage);
+            (bool success, ProcessResult processResult) = xci.OpenPartition(XciPartitionType.Secure).TryLoad(path, applicationId, out string errorMessage);
 
             if (!success)
             {
@@ -133,7 +131,7 @@ namespace Ryujinx.HLE.Loaders.Processes
 
             if (processResult.ProcessId != 0 && _processesByPid.TryAdd(processResult.ProcessId, processResult))
             {
-                if (processResult.Start(_device))
+                if (processResult.Start())
                 {
                     _latestPid = processResult.ProcessId;
 
@@ -152,17 +150,17 @@ namespace Ryujinx.HLE.Loaders.Processes
             PartitionFileSystem partitionFileSystem = new();
             partitionFileSystem.Initialize(file.AsStorage()).ThrowIfFailure();
 
-            (bool success, ProcessResult processResult) = partitionFileSystem.TryLoad(_device, path, applicationId, out string errorMessage);
+            (bool success, ProcessResult processResult) = partitionFileSystem.TryLoad(path, applicationId, out string errorMessage);
 
             if (processResult.ProcessId == 0)
             {
                 // This is not a normal NSP, it's actually a ExeFS as a NSP
-                processResult = partitionFileSystem.Load(_device, new BlitStruct<ApplicationControlProperty>(1), partitionFileSystem.GetNpdm(), 0, true);
+                processResult = partitionFileSystem.Load(new BlitStruct<ApplicationControlProperty>(1), partitionFileSystem.GetNpdm(), 0, true);
             }
 
             if (processResult.ProcessId != 0 && _processesByPid.TryAdd(processResult.ProcessId, processResult))
             {
-                if (processResult.Start(_device))
+                if (processResult.Start())
                 {
                     _latestPid = processResult.ProcessId;
 
@@ -183,13 +181,13 @@ namespace Ryujinx.HLE.Loaders.Processes
         public bool LoadNca(string path, BlitStruct<ApplicationControlProperty>? customNacpData = null)
         {
             FileStream file = new(path, FileMode.Open, FileAccess.Read);
-            Nca nca = new(_device.Configuration.VirtualFileSystem.KeySet, file.AsStorage(false));
+            Nca nca = new(Switch.Current.FileSystem.KeySet, file.AsStorage(false));
 
-            ProcessResult processResult = nca.Load(_device, null, null, customNacpData);
+            ProcessResult processResult = nca.Load(null, null, customNacpData);
 
             if (processResult.ProcessId != 0 && _processesByPid.TryAdd(processResult.ProcessId, processResult))
             {
-                if (processResult.Start(_device))
+                if (processResult.Start())
                 {
                     // NOTE: Check if process is SystemApplicationId or ApplicationId
                     if (processResult.ProgramId > 0x01000000000007FF)
@@ -208,11 +206,11 @@ namespace Ryujinx.HLE.Loaders.Processes
 
         public bool LoadUnpackedNca(string exeFsDirPath, string romFsPath = null)
         {
-            ProcessResult processResult = new LocalFileSystem(exeFsDirPath).Load(_device, romFsPath);
+            ProcessResult processResult = new LocalFileSystem(exeFsDirPath).Load(romFsPath);
             
             if (processResult.ProcessId != 0 && _processesByPid.TryAdd(processResult.ProcessId, processResult))
             {
-                if (processResult.Start(_device))
+                if (processResult.Start())
                 {
                     _latestPid = processResult.ProcessId;
 
@@ -259,7 +257,7 @@ namespace Ryujinx.HLE.Loaders.Processes
                 {
                     nacpStorage.Read(0, nacpData.ByteSpan);
 
-                    programName = nacpData.Value.Title[(int)_device.System.State.DesiredTitleLanguage].NameString.ToString();
+                    programName = nacpData.Value.Title[(int)Switch.Current.System.State.DesiredTitleLanguage].NameString.ToString();
 
                     if ("Switch Verification" ==
                         nacpData.Value.Title[(int)TitleLanguage.AmericanEnglish].NameString.ToString())
@@ -304,11 +302,9 @@ namespace Ryujinx.HLE.Loaders.Processes
 
             // Explicitly null TitleId to disable the shader cache.
             GraphicsConfig.TitleId = null;
-            _device.Gpu.HostInitalized.Set();
+            Switch.Current.Gpu.HostInitalized.Set();
 
-            ProcessResult processResult = ProcessLoaderHelper.LoadNsos(_device,
-                                                                       _device.System.KernelContext,
-                                                                       dummyExeFs.GetNpdm(),
+            ProcessResult processResult = ProcessLoaderHelper.LoadNsos(dummyExeFs.GetNpdm(),
                                                                        nacpData,
                                                                        diskCacheEnabled: false,
                                                                        diskCacheSelector: null,
@@ -325,13 +321,13 @@ namespace Ryujinx.HLE.Loaders.Processes
                 // Load RomFS.
                 if (romfsStream != null)
                 {
-                    _device.Configuration.VirtualFileSystem.SetRomFs(processResult.ProcessId, romfsStream);
+                    Switch.Current.FileSystem.SetRomFs(processResult.ProcessId, romfsStream);
                 }
 
                 // Start process.
                 if (_processesByPid.TryAdd(processResult.ProcessId, processResult))
                 {
-                    if (processResult.Start(_device))
+                    if (processResult.Start())
                     {
                         _latestPid = processResult.ProcessId;
 

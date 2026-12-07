@@ -1,4 +1,5 @@
 using Ryujinx.HLE.UI;
+using Ryujinx.Horizon.Sdk.HosBinder.Types;
 using Ryujinx.Memory;
 using System;
 using System.Threading;
@@ -158,6 +159,11 @@ namespace Ryujinx.HLE.HOS.Applets.SoftwareKeyboard
         internal bool DrawTo(IVirtualMemoryManager destination, ulong position)
         {
             return _renderer.WriteBufferToMemory(destination, position);
+        }
+        
+        internal bool DrawTo(Span<byte> destination)
+        {
+            return _renderer.WriteBufferToMemory(destination);
         }
 
         public void Dispose()

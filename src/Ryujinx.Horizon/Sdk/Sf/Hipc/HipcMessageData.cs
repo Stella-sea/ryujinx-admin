@@ -2,7 +2,7 @@ using System;
 
 namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 {
-    ref struct HipcMessageData
+    public ref struct HipcMessageData
     {
         public Span<HipcStaticDescriptor> SendStatics;
         public Span<HipcBufferDescriptor> SendBuffers;

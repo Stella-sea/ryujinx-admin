@@ -1,6 +1,6 @@
 namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 {
-    readonly struct HipcBufferDescriptor
+    public readonly struct HipcBufferDescriptor
     {
 #pragma warning disable CS0649 // Field is never assigned to
         private readonly uint _sizeLow;

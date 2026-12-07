@@ -2,8 +2,8 @@ using System.Collections.Generic;
 
 namespace Ryujinx.Horizon.Sdk.Sf
 {
-    interface IServiceObject
+    public interface IServiceObject
     {
-        IReadOnlyDictionary<int, CommandHandler> GetCommandHandlers();
+        (IReadOnlyDictionary<int, CommandHandler>, IReadOnlyDictionary<int, CommandHandler>) GetCommandHandlers();
     }
 }

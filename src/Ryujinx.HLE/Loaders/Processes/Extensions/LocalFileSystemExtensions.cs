@@ -3,31 +3,32 @@ using LibHac.FsSystem;
 using LibHac.Loader;
 using LibHac.Ncm;
 using LibHac.Ns;
+using Ryujinx.HLE.HOS;
 using Ryujinx.HLE.Loaders.Processes.Extensions;
 
 namespace Ryujinx.HLE.Loaders.Processes
 {
     static class LocalFileSystemExtensions
     {
-        public static ProcessResult Load(this LocalFileSystem exeFs, Switch device, string romFsPath = "")
+        public static ProcessResult Load(this LocalFileSystem exeFs, string romFsPath = "")
         {
             MetaLoader metaLoader = exeFs.GetNpdm();
             BlitStruct<ApplicationControlProperty> nacpData = new(1);
             ulong programId = metaLoader.ProgramId;
 
-            device.Configuration.VirtualFileSystem.ModLoader.CollectMods([programId]);
+            ((ModLoader)Switch.Current.FileSystem.ModLoader).CollectMods([programId]);
 
             if (programId != 0)
             {
-                ProcessLoaderHelper.EnsureSaveData(device, new ApplicationId(programId), nacpData);
+                ProcessLoaderHelper.EnsureSaveData(new ApplicationId(programId), nacpData);
             }
 
-            ProcessResult processResult = exeFs.Load(device, nacpData, metaLoader, 0);
+            ProcessResult processResult = exeFs.Load(nacpData, metaLoader, 0);
 
             // Load RomFS.
             if (!string.IsNullOrEmpty(romFsPath))
             {
-                device.Configuration.VirtualFileSystem.LoadRomFs(processResult.ProcessId, romFsPath);
+                Switch.Current.FileSystem.LoadRomFs(processResult.ProcessId, romFsPath);
             }
 
             return processResult;

@@ -8,13 +8,10 @@ namespace Ryujinx.Cpu.Jit
 {
     class JitCpuContext : ICpuContext
     {
-        private readonly ITickSource _tickSource;
         private readonly Translator _translator;
 
-        public JitCpuContext(ITickSource tickSource, IMemoryManager memory, bool for64Bit)
+        public JitCpuContext(IMemoryManager memory, bool for64Bit)
         {
-            _tickSource = tickSource;
-            
             bool sparse = memory.Type is not MemoryManagerType.SoftwareMmu and not MemoryManagerType.SoftwarePageTable;
             IAddressTable<ulong> functionTable = sparse ? SparseAddressTable<ulong>.CreateForArm(for64Bit) : AddressTable<ulong>.CreateForArm(for64Bit);
             
@@ -36,7 +33,7 @@ namespace Ryujinx.Cpu.Jit
         /// <inheritdoc/>
         public IExecutionContext CreateExecutionContext(ExceptionCallbacks exceptionCallbacks)
         {
-            return new JitExecutionContext(new JitMemoryAllocator(), _tickSource, exceptionCallbacks);
+            return new JitExecutionContext(new JitMemoryAllocator(), exceptionCallbacks);
         }
 
         /// <inheritdoc/>

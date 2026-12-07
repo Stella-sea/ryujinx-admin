@@ -1,4 +1,5 @@
-using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Kernel.SupervisorCall;
+using Ryujinx.Horizon.Results;
 using System;
 
 namespace Ryujinx.Horizon.Sdk.OsTypes.Impl
@@ -7,11 +8,11 @@ namespace Ryujinx.Horizon.Sdk.OsTypes.Impl
     {
         public static Result Create(out int writableHandle, out int readableHandle)
         {
-            Result result = HorizonStatic.Syscall.CreateEvent(out writableHandle, out readableHandle);
+            Result result = Syscall.CreateEvent(out writableHandle, out readableHandle);
 
             if (result == KernelResult.OutOfResource)
             {
-                return OsResult.OutOfResource;
+                return (Result)OsResult.OutOfResource;
             }
 
             result.AbortOnFailure();
@@ -23,18 +24,18 @@ namespace Ryujinx.Horizon.Sdk.OsTypes.Impl
         {
             if (handle != 0)
             {
-                HorizonStatic.Syscall.CloseHandle(handle).AbortOnFailure();
+                Syscall.CloseHandle(handle).AbortOnFailure();
             }
         }
 
         public static void Signal(int handle)
         {
-            HorizonStatic.Syscall.SignalEvent(handle).AbortOnFailure();
+            Syscall.SignalEvent(handle).AbortOnFailure();
         }
 
         public static void Clear(int handle)
         {
-            HorizonStatic.Syscall.ClearEvent(handle).AbortOnFailure();
+            Syscall.ClearEvent(handle).AbortOnFailure();
         }
 
         public static void Wait(int handle, bool autoClear)
@@ -45,13 +46,13 @@ namespace Ryujinx.Horizon.Sdk.OsTypes.Impl
 
             while (true)
             {
-                Result result = HorizonStatic.Syscall.WaitSynchronization(out _, handles, -1L);
+                Result result = Syscall.WaitSynchronization(out _, handles, -1L);
 
                 if (result == Result.Success)
                 {
                     if (autoClear)
                     {
-                        result = HorizonStatic.Syscall.ResetSignal(handle);
+                        result = Syscall.ResetSignal(handle);
 
                         if (result == KernelResult.InvalidState)
                         {
@@ -72,7 +73,7 @@ namespace Ryujinx.Horizon.Sdk.OsTypes.Impl
         {
             if (autoClear)
             {
-                return HorizonStatic.Syscall.ResetSignal(handle) == Result.Success;
+                return Syscall.ResetSignal(handle) == Result.Success;
             }
 
             Span<int> handles = stackalloc int[1];
@@ -81,7 +82,7 @@ namespace Ryujinx.Horizon.Sdk.OsTypes.Impl
 
             while (true)
             {
-                Result result = HorizonStatic.Syscall.WaitSynchronization(out _, handles, 0);
+                Result result = Syscall.WaitSynchronization(out _, handles, 0);
 
                 if (result == Result.Success)
                 {
@@ -106,13 +107,13 @@ namespace Ryujinx.Horizon.Sdk.OsTypes.Impl
 
             while (true)
             {
-                Result result = HorizonStatic.Syscall.WaitSynchronization(out _, handles, timeoutNs);
+                Result result = Syscall.WaitSynchronization(out _, handles, timeoutNs);
 
                 if (result == Result.Success)
                 {
                     if (autoClear)
                     {
-                        result = HorizonStatic.Syscall.ResetSignal(handle);
+                        result = Syscall.ResetSignal(handle);
 
                         if (result == KernelResult.InvalidState)
                         {

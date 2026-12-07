@@ -1,6 +1,6 @@
 using Ryujinx.Common.Configuration.Hid;
 using Ryujinx.Common.Logging;
-using Ryujinx.HLE.HOS.Services.Hid;
+using Ryujinx.Horizon.Sdk.Hid.Types.Vibration;
 using Ryujinx.Input;
 using System;
 using System.Drawing;

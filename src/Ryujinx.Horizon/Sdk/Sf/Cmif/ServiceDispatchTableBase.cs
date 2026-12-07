@@ -1,5 +1,7 @@
 using Ryujinx.Common.Logging;
 using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Results;
+using Ryujinx.Horizon.Sdk.Ldn;
 using Ryujinx.Horizon.Sdk.Sf.Hipc;
 using System;
 using System.Collections.Generic;
@@ -13,6 +15,7 @@ namespace Ryujinx.Horizon.Sdk.Sf.Cmif
         private const uint MaxCmifVersion = 1;
 
         public abstract Result ProcessMessage(ref ServiceDispatchContext context, ReadOnlySpan<byte> inRawData);
+        public abstract Result ProcessTipcMessage(ref ServiceDispatchContext context, int commandId, ReadOnlySpan<byte> inRawData);
 
         protected static Result ProcessMessageImpl(ref ServiceDispatchContext context, ReadOnlySpan<byte> inRawData, IReadOnlyDictionary<int, CommandHandler> entries, string objectName)
         {
@@ -20,7 +23,7 @@ namespace Ryujinx.Horizon.Sdk.Sf.Cmif
             {
                 Logger.Warning?.Print(LogClass.KernelIpc, $"Request message size 0x{inRawData.Length:X} is invalid");
 
-                return SfResult.InvalidHeaderSize;
+                return (Result)CmifResult.InvalidHeaderSize;
             }
 
             CmifInHeader inHeader = MemoryMarshal.Cast<byte, CmifInHeader>(inRawData)[0];
@@ -29,7 +32,7 @@ namespace Ryujinx.Horizon.Sdk.Sf.Cmif
             {
                 Logger.Warning?.Print(LogClass.KernelIpc, $"Request message header magic value 0x{inHeader.Magic:X} is invalid");
 
-                return SfResult.InvalidInHeader;
+                return (Result)CmifResult.InvalidInHeader;
             }
 
             ReadOnlySpan<byte> inMessageRawData = inRawData[Unsafe.SizeOf<CmifInHeader>()..];
@@ -39,7 +42,7 @@ namespace Ryujinx.Horizon.Sdk.Sf.Cmif
 
             if (!entries.TryGetValue((int)commandId, out CommandHandler commandHandler))
             {
-                if (HorizonStatic.Options.IgnoreMissingServices)
+                if (Device.Current.System.Config.IgnoreMissingServices)
                 {
                     // If ignore missing services is enabled, just pretend that everything is fine.
                     PrepareForStubReply(ref context, out Span<byte> outRawData);
@@ -50,25 +53,25 @@ namespace Ryujinx.Horizon.Sdk.Sf.Cmif
 
                     return Result.Success;
                 }
-                else if (HorizonStatic.Options.ThrowOnInvalidCommandIds)
+                else if (Device.Current.System.Config.ThrowOnInvalidCommandIds)
                 {
-                    throw new NotImplementedException($"{objectName} command ID: {commandId} is not implemented");
+                    throw new NotImplementedException($"{objectName} CMIF command ID: {commandId} is not implemented");
                 }
 
-                return SfResult.UnknownCommandId;
+                return (Result)CmifResult.UnknownCommandId;
             }
 
             Logger.Trace?.Print(LogClass.KernelIpc, $"{objectName}.{commandHandler.MethodName} called");
 
             Result commandResult = commandHandler.Invoke(ref outHeader, ref context, inMessageRawData);
 
-            if (commandResult.Module is SfResult.ModuleId or
-                HipcResult.ModuleId)
+            // Some games (SSBU...) use invalid network commands, which spams the log for no reason
+            if (commandResult.IsFailure() && commandResult.Module() != (int)LdnResult.ModuleId)
             {
-                Logger.Warning?.Print(LogClass.KernelIpc, $"{commandHandler.MethodName} returned error {commandResult}");
+                Logger.Warning?.Print(LogClass.KernelIpc, $"{commandHandler.MethodName} returned error {commandResult.ToPrintableResult()}");
             }
 
-            if (SfResult.RequestContextChanged(commandResult))
+            if (((CmifResult)commandResult).RequestContextChanged())
             {
                 return commandResult;
             }
@@ -81,6 +84,45 @@ namespace Ryujinx.Horizon.Sdk.Sf.Cmif
             }
 
             outHeader[0] = new CmifOutHeader { Magic = CmifMessage.CmifOutHeaderMagic, Result = commandResult };
+
+            return Result.Success;
+        }
+        
+        protected static Result ProcessTipcMessageImpl(ref ServiceDispatchContext context, ReadOnlySpan<byte> inRawData, CommandHandler commandHandler, int commandId, string objectName)
+        {
+
+            if (commandHandler == null)
+            {
+                if (Device.Current.System.Config.IgnoreMissingServices)
+                {
+                    // If ignore missing services is enabled, just pretend that everything is fine.
+                    PrepareForStubReply(ref context, out Span<byte> _);
+
+                    Logger.Warning?.Print(LogClass.Service, $"Missing service {objectName} (command ID: {commandId}) ignored");
+
+                    return Result.Success;
+                }
+                else if (Device.Current.System.Config.ThrowOnInvalidCommandIds)
+                {
+                    throw new NotImplementedException($"{objectName} TIPC command ID: {commandId} is not implemented");
+                }
+
+                return (Result)CmifResult.UnknownCommandId;
+            }
+
+            Logger.Trace?.Print(LogClass.KernelIpc, $"{objectName}.{commandHandler.MethodName} called");
+
+            Result commandResult = commandHandler.InvokeTipc(ref context, inRawData);
+
+            if (commandResult.IsFailure())
+            {
+                Logger.Warning?.Print(LogClass.KernelIpc, $"{commandHandler.MethodName} returned error {commandResult.ToPrintableResult()}");
+            }
+
+            if (((CmifResult)commandResult).RequestContextChanged())
+            {
+                return commandResult;
+            }
 
             return Result.Success;
         }

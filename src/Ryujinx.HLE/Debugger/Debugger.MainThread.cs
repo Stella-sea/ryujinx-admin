@@ -43,12 +43,12 @@ namespace Ryujinx.HLE.Debugger
 
                 // If the user connects before the application is running, wait for the application to start.
                 int retries = 10;
-                while ((DebugProcess == null || GetThreads().Length == 0) && retries-- > 0)
+                while ((GetDebugProcess == null || GetThreads().Length == 0) && retries-- > 0)
                 {
                     Thread.Sleep(500);
                 }
 
-                if (DebugProcess == null || GetThreads().Length == 0)
+                if (GetDebugProcess == null || GetThreads().Length == 0)
                 {
                     Logger.Warning?.Print(LogClass.GdbStub,
                         "Application is not running, cannot accept GDB client connection");

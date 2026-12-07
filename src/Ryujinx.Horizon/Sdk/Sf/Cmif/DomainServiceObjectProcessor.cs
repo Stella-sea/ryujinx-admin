@@ -1,4 +1,4 @@
-using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Results;
 using Ryujinx.Horizon.Sdk.Sf.Hipc;
 using System;
 using System.Runtime.CompilerServices;
@@ -55,16 +55,21 @@ namespace Ryujinx.Horizon.Sdk.Sf.Cmif
                 0);
         }
 
+        public override ServerMessageRuntimeMetadata GetTipcRuntimeMetadata()
+        {
+            throw new NotImplementedException(); // TIPC doesn't support domains
+        }
+
         public override Result PrepareForProcess(ref ServiceDispatchContext context, ServerMessageRuntimeMetadata runtimeMetadata)
         {
             if (_implMetadata.InObjectsCount != InObjectsCount)
             {
-                return SfResult.InvalidInObjectsCount;
+                return (Result)CmifResult.InvalidInObjectsCount;
             }
 
             Result result = _domain.ReserveIds(new Span<int>(_reservedObjectIds)[..OutObjectsCount]);
 
-            if (result.IsFailure)
+            if (result.IsFailure())
             {
                 return result;
             }
@@ -97,6 +102,12 @@ namespace Ryujinx.Horizon.Sdk.Sf.Cmif
             return response;
         }
 
+        public override HipcMessageData PrepareForTipcReply(scoped ref ServiceDispatchContext context, out Span<byte> outRawData,
+            ServerMessageRuntimeMetadata runtimeMetadata)
+        {
+            throw new NotImplementedException(); // TIPC doesn't support domains
+        }
+
         public override void PrepareForErrorReply(scoped ref ServiceDispatchContext context, out Span<byte> outRawData, ServerMessageRuntimeMetadata runtimeMetadata)
         {
             _implProcessor.PrepareForErrorReply(ref context, out outRawData, runtimeMetadata);
@@ -111,6 +122,11 @@ namespace Ryujinx.Horizon.Sdk.Sf.Cmif
             _domain.UnreserveIds(new Span<int>(_reservedObjectIds)[..OutObjectsCount]);
         }
 
+        public override void PrepareForTipcErrorReply(scoped ref ServiceDispatchContext context, out Span<byte> outRawData, ServerMessageRuntimeMetadata runtimeMetadata)
+        {
+            throw new NotImplementedException(); // TIPC doesn't support domains
+        }
+        
         public override void SetOutObjects(scoped ref ServiceDispatchContext context, HipcMessageData response, Span<ServiceObjectHolder> outObjects)
         {
             int outObjectsCount = OutObjectsCount;

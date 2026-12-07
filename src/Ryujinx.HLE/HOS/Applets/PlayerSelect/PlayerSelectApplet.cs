@@ -1,16 +1,16 @@
 using Microsoft.IO;
 using Ryujinx.Common.Memory;
-using Ryujinx.HLE.HOS.Services.Account.Acc;
-using Ryujinx.HLE.HOS.Services.Am.AppletAE;
+using Ryujinx.Horizon.Results;
+using Ryujinx.Horizon.Sdk.Account.Types;
+using Ryujinx.Horizon.Sdk.Am.Types;
+using Ryujinx.Horizon.Services.AppletManager;
 using System;
 using System.IO;
 
-namespace Ryujinx.HLE.HOS.Applets
+namespace Ryujinx.HLE.HOS.Applets.PlayerSelect
 {
     internal class PlayerSelectApplet : IApplet
     {
-        private readonly Horizon _system;
-
         private AppletSession _normalSession;
 #pragma warning disable IDE0052 // Remove unread private member
         private AppletSession _interactiveSession;
@@ -18,22 +18,17 @@ namespace Ryujinx.HLE.HOS.Applets
 
         public event EventHandler AppletStateChanged;
 
-        public PlayerSelectApplet(Horizon system)
-        {
-            _system = system;
-        }
-
-        public ResultCode Start(AppletSession normalSession, AppletSession interactiveSession)
+        public Result Start(AppletSession normalSession, AppletSession interactiveSession)
         {
             _normalSession = normalSession;
             _interactiveSession = interactiveSession;
 
-            UserProfile selected = _system.Device.UIHandler.ShowPlayerSelectDialog();
+            UserProfile selected = Switch.Current.UIHandler.ShowPlayerSelectDialog();
             if (selected == null)
             {
                 _normalSession.Push(BuildResponse());
             }
-            else if (selected.UserId == new UserId("00000000000000000000000000000080"))
+            else if (selected.UserId == new Uid("00000000000000000000000000000080"))
             {
                 _normalSession.Push(BuildGuestResponse());
             }
@@ -44,9 +39,9 @@ namespace Ryujinx.HLE.HOS.Applets
 
             AppletStateChanged?.Invoke(this, null);
 
-            _system.ReturnFocus();
+            AmService.AppletManager.ReturnFocus();
 
-            return ResultCode.Success;
+            return Result.Success;
         }
 
         private static byte[] BuildResponse(UserProfile selectedUser)

@@ -10,10 +10,12 @@ using LibHac.Util;
 using Ryujinx.Common.Configuration;
 using Ryujinx.Common.Logging;
 using Ryujinx.Common.Utilities;
-using Ryujinx.HLE.HOS.Kernel.Process;
-using Ryujinx.HLE.Loaders.Executables;
 using Ryujinx.HLE.Loaders.Mods;
 using Ryujinx.HLE.Loaders.Processes;
+using Ryujinx.Horizon.Kernel.Process;
+using Ryujinx.Horizon.Sdk.Fssrv.Impl;
+using Ryujinx.Horizon.Sdk.Fssrv.Types;
+using Ryujinx.Horizon.Sdk.Ldr.Types.Executables;
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
@@ -21,12 +23,12 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
-using LazyFile = Ryujinx.HLE.HOS.Services.Fs.FileSystemProxy.LazyFile;
+using OpenMode = LibHac.Fs.OpenMode;
 using Path = System.IO.Path;
 
 namespace Ryujinx.HLE.HOS
 {
-    public class ModLoader
+    public class ModLoader : IModLoader
     {
         private const string RomfsDir = "romfs";
         private const string ExefsDir = "exefs";
@@ -475,7 +477,7 @@ namespace Ryujinx.HLE.HOS
             CollectMods(_appMods, _patches, searchDirPaths);
         }
 
-        internal IStorage ApplyRomFsMods(ulong applicationId, IStorage baseStorage)
+        public IStorage ApplyRomFsMods(ulong applicationId, IStorage baseStorage)
         {
             if (!_appMods.TryGetValue(applicationId, out ModCache mods) || mods.RomfsDirs.Count + mods.RomfsContainers.Count == 0)
             {
@@ -690,7 +692,7 @@ namespace Ryujinx.HLE.HOS
             return modLoadResult;
         }
 
-        internal void ApplyNroPatches(NroExecutable nro)
+        public void ApplyNroPatches(NroExecutable nro)
         {
             List<Mod<DirectoryInfo>> nroPatches = _patches.NroPatches;
 

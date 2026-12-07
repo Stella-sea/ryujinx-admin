@@ -1,6 +1,9 @@
+using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Kernel.SupervisorCall;
 using Ryujinx.Horizon.Sdk.OsTypes;
 using Ryujinx.Horizon.Sdk.Sf.Cmif;
 using Ryujinx.Horizon.Sdk.Sm;
+using Ryujinx.Horizon.Sdk.Sm.Types;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -129,13 +132,18 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
                 server.UnlinkFromMultiWaitHolder();
                 Os.FinalizeMultiWaitHolder(server);
 
+                if (server.StaticObject?.ServiceObject is IDisposable disposable)
+                {
+                    disposable.Dispose();
+                }
+
                 if (server.Managed)
                 {
                     // We should AbortOnFailure, but sometimes SM is already gone when this is called,
                     // so let's just ignore potential errors.
                     _sm.UnregisterService(server.Name);
 
-                    HorizonStatic.Syscall.CloseHandle(server.PortHandle);
+                    Syscall.CloseHandle(server.PortHandle);
                 }
 
                 _servers.Remove(server);

@@ -12,17 +12,17 @@ namespace Ryujinx.Horizon.Sdk.Sf
     {
         public static ReadOnlySequence<byte> GetReadOnlySequence(PointerAndSize bufferRange)
         {
-            return HorizonStatic.AddressSpace.GetReadOnlySequence(bufferRange.Address, checked((int)bufferRange.Size));
+            return Horizon.GetCurrentProcess().CpuMemory.GetReadOnlySequence(bufferRange.Address, checked((int)bufferRange.Size));
         }
 
         public static ReadOnlySpan<byte> GetReadOnlySpan(PointerAndSize bufferRange)
         {
-            return HorizonStatic.AddressSpace.GetSpan(bufferRange.Address, checked((int)bufferRange.Size));
+            return Horizon.GetCurrentProcess().CpuMemory.GetSpan(bufferRange.Address, checked((int)bufferRange.Size));
         }
 
         public static WritableRegion GetWritableRegion(PointerAndSize bufferRange)
         {
-            return HorizonStatic.AddressSpace.GetWritableRegion(bufferRange.Address, checked((int)bufferRange.Size));
+            return Horizon.GetCurrentProcess().CpuMemory.GetWritableRegion(bufferRange.Address, checked((int)bufferRange.Size));
         }
 
         public static ref T GetRef<T>(PointerAndSize bufferRange) where T : unmanaged

@@ -1,5 +1,7 @@
-using Ryujinx.HLE.HOS.Services.Hid.Types.SharedMemory.Common;
-using Ryujinx.HLE.HOS.Services.Hid.Types.SharedMemory.Npad;
+using Ryujinx.Horizon.Sdk.Hid.Types.Npad;
+using Ryujinx.Horizon.Sdk.Hid.Types.SharedMemory.Common;
+using Ryujinx.Horizon.Sdk.Hid.Types.SharedMemory.Npad;
+using Ryujinx.Horizon.Services.Hid;
 using System;
 
 namespace Ryujinx.HLE.UI.Input
@@ -9,16 +11,14 @@ namespace Ryujinx.HLE.UI.Input
     /// </summary>
     class NpadReader
     {
-        private readonly Switch _device;
         private readonly NpadCommonState[] _lastStates;
 
         public event NpadButtonHandler NpadButtonUpEvent;
         public event NpadButtonHandler NpadButtonDownEvent;
 
-        public NpadReader(Switch device)
+        public NpadReader()
         {
-            _device = device;
-            _lastStates = new NpadCommonState[_device.Hid.SharedMemory.Npads.Length];
+            _lastStates = new NpadCommonState[HidService.HidImpl.SharedMemory.Npads.Length];
         }
 
         public NpadButton GetCurrentButtonsOfNpad(int npadIndex)
@@ -61,7 +61,7 @@ namespace Ryujinx.HLE.UI.Input
 
         public void Update(bool suppressEvents = false)
         {
-            int npadsCount = _device.Hid.SharedMemory.Npads.Length;
+            int npadsCount = HidService.HidImpl.SharedMemory.Npads.Length;
 
             // Process each input individually.
             for (int npadIndex = 0; npadIndex < npadsCount; npadIndex++)
@@ -74,7 +74,7 @@ namespace Ryujinx.HLE.UI.Input
         {
             const int MaxEntries = 1024;
 
-            ref NpadState npadState = ref _device.Hid.SharedMemory.Npads[npadIndex];
+            ref NpadState npadState = ref HidService.HidImpl.SharedMemory.Npads[npadIndex];
             ref NpadCommonState lastEntry = ref _lastStates[npadIndex];
 
             ReadOnlySpan<AtomicStorage<NpadCommonState>> fullKeyEntries = GetCommonStateLifo(ref npadState.InternalState).ReadEntries(MaxEntries);

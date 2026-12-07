@@ -2,7 +2,8 @@ using Microsoft.IO;
 using Ryujinx.Common;
 using Ryujinx.Common.Logging;
 using Ryujinx.Common.Memory;
-using Ryujinx.HLE.HOS.Services.Am.AppletAE;
+using Ryujinx.Horizon.Results;
+using Ryujinx.Horizon.Sdk.Am.Types;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -19,7 +20,7 @@ namespace Ryujinx.HLE.HOS.Applets.Browser
         private List<BrowserArgument> _arguments;
         private ShimKind _shimKind;
 
-        public ResultCode Start(AppletSession normalSession, AppletSession interactiveSession)
+        public Result Start(AppletSession normalSession, AppletSession interactiveSession)
         {
             _normalSession = normalSession;
 
@@ -59,7 +60,7 @@ namespace Ryujinx.HLE.HOS.Applets.Browser
 
             AppletStateChanged?.Invoke(this, null);
 
-            return ResultCode.Success;
+            return Result.Success;
         }
 
         private static byte[] BuildResponseOld(WebCommonReturnValue result)

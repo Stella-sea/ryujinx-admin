@@ -11,6 +11,9 @@ using Ryujinx.Common.Helper;
 using Ryujinx.Common.Logging;
 using Ryujinx.Common.Utilities;
 using Ryujinx.HLE;
+using Ryujinx.Horizon;
+using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Kernel.Memory;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -463,10 +466,10 @@ namespace Ryujinx.Ava.Systems.Configuration
                 TickScalar.LogChangesToValue(nameof(TickScalar));
                 TickScalar.Event += (_, evnt) =>
                 {
-                    if (Switch.Shared is null)
+                    if (Switch.Current is null)
                         return;
 
-                    Switch.Shared.Configuration.TickScalar = evnt.NewValue;
+                    Switch.Current.System.Config.TickScalar = evnt.NewValue;
                 };
                 EnableInternetAccess = new ReactiveObject<bool>();
                 EnableInternetAccess.LogChangesToValue(nameof(EnableInternetAccess));
@@ -955,38 +958,38 @@ namespace Ryujinx.Ava.Systems.Configuration
             EnableHardwareAcceleration = new ReactiveObject<bool>();
         }
 
-        public HleConfiguration CreateHleConfiguration() =>
-            new(
-                System.DramSize,
-                System.Language.Value.Horizon,
-                System.Region.Value.Horizon,
-                Graphics.VSyncMode,
-                System.EnableDockedMode,
-                System.EnablePtc,
-                System.TickScalar,
-                System.EnableInternetAccess,
-                System.EnableFsIntegrityChecks
-                    ? IntegrityCheckLevel.ErrorOnInvalid
-                    : IntegrityCheckLevel.None,
-                System.FsGlobalAccessLogMode,
-                System.MatchSystemTime
-                    ? 0
-                    : System.SystemTimeOffset,
-                System.TimeZone,
-                System.MemoryManagerMode,
-                System.IgnoreMissingServices,
-                Graphics.AspectRatio,
-                System.AudioVolume,
-                System.UseHypervisor,
-                Multiplayer.LanInterfaceId,
-                Multiplayer.Mode,
-                Multiplayer.DisableP2p,
-                Multiplayer.LdnPassphrase,
-                Multiplayer.GetLdnServer(),
-                Debug.EnableGdbStub,
-                Debug.GdbStubPort,
-                Debug.DebuggerSuspendOnStart,
-                Graphics.CustomVSyncInterval,
-                Hacks.ShowDirtyHacks ? Hacks.EnabledHacks : null);
+        public (DeviceConfig, HorizonConfig) CreateHleConfiguration() =>
+            (
+                new(
+                    System.DramSize,
+                    System.MemoryManagerMode,
+                    System.EnablePtc,
+                    Debug.EnableGdbStub,
+                    Debug.GdbStubPort,
+                    System.UseHypervisor,
+                    System.EnableFsIntegrityChecks
+                        ? IntegrityCheckLevel.ErrorOnInvalid
+                        : IntegrityCheckLevel.None,
+                    System.EnableInternetAccess,
+                    Multiplayer.Mode,
+                    Multiplayer.GetLdnServer(),
+                    System.TimeZone,
+                    System.MatchSystemTime ? 0 : System.SystemTimeOffset,
+                    System.Language.Value.Horizon,
+                    System.Region.Value.Horizon,
+                    System.EnableDockedMode,
+                    System.FsGlobalAccessLogMode,
+                    Hacks.ShowDirtyHacks ? Hacks.EnabledHacks : Array.Empty<ulong>()),
+                new (
+                    System.IgnoreMissingServices,
+                    Debug.DebuggerSuspendOnStart,
+                    Multiplayer.LanInterfaceId,
+                    Multiplayer.LdnPassphrase,
+                    Multiplayer.DisableP2p,
+                    Graphics.AspectRatio,
+                    Graphics.VSyncMode,
+                    Graphics.CustomVSyncInterval,
+                    System.TickScalar,
+                    System.AudioVolume));
     }
 }

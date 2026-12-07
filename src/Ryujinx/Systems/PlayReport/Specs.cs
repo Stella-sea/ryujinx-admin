@@ -150,7 +150,7 @@ namespace Ryujinx.Ava.Systems.PlayReport
     /// </summary>
     public class FormatterSpec : FormatterSpecBase
     {
-        public override bool GetData(Horizon.Prepo.Types.PlayReport playReport, out object result)
+        public override bool GetData(Horizon.Sdk.Prepo.Types.PlayReport playReport, out object result)
         {
             if (!playReport.ReportData.AsDictionary().TryGetValue(ReportKeys[0], out MessagePackObject valuePackObject))
             {
@@ -168,7 +168,7 @@ namespace Ryujinx.Ava.Systems.PlayReport
     /// </summary>
     public class MultiFormatterSpec : FormatterSpecBase
     {
-        public override bool GetData(Horizon.Prepo.Types.PlayReport playReport, out object result)
+        public override bool GetData(Horizon.Sdk.Prepo.Types.PlayReport playReport, out object result)
         {
             List<MessagePackObject> packedObjects = [];
             foreach (string reportKey in ReportKeys)
@@ -192,7 +192,7 @@ namespace Ryujinx.Ava.Systems.PlayReport
     /// </summary>
     public class SparseMultiFormatterSpec : FormatterSpecBase
     {
-        public override bool GetData(Horizon.Prepo.Types.PlayReport playReport, out object result)
+        public override bool GetData(Horizon.Sdk.Prepo.Types.PlayReport playReport, out object result)
         {
             Dictionary<string, MessagePackObject> packedObjects = [];
             foreach (string reportKey in ReportKeys)
@@ -210,13 +210,13 @@ namespace Ryujinx.Ava.Systems.PlayReport
 
     public abstract class FormatterSpecBase
     {
-        public abstract bool GetData(Horizon.Prepo.Types.PlayReport playReport, out object data);
+        public abstract bool GetData(Horizon.Sdk.Prepo.Types.PlayReport playReport, out object data);
 
         public int Priority { get; init; }
         public string[] ReportKeys { get; init; }
         public Delegate Formatter { get; init; }
 
-        public bool TryFormat(ApplicationMetadata appMeta, Horizon.Prepo.Types.PlayReport playReport,
+        public bool TryFormat(ApplicationMetadata appMeta, Horizon.Sdk.Prepo.Types.PlayReport playReport,
             out FormattedValue formattedValue)
         {
             formattedValue = default;

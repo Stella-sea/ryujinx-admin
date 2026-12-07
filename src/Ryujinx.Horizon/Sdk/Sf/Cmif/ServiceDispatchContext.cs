@@ -3,7 +3,7 @@ using System;
 
 namespace Ryujinx.Horizon.Sdk.Sf.Cmif
 {
-    ref struct ServiceDispatchContext
+    public ref struct ServiceDispatchContext
     {
         public IServiceObject ServiceObject;
         public ServerSessionManager Manager;

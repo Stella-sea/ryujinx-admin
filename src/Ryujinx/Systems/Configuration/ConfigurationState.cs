@@ -6,6 +6,8 @@ using Ryujinx.Common.Configuration.Hid.Keyboard;
 using Ryujinx.Common.Configuration.Multiplayer;
 using Ryujinx.Graphics.Vulkan;
 using Ryujinx.HLE;
+using Ryujinx.Horizon;
+using Ryujinx.Horizon.Kernel.Memory;
 using System;
 using System.Linq;
 using Key = Ryujinx.Common.Configuration.Hid.Key;

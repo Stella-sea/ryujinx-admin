@@ -19,7 +19,7 @@ namespace Ryujinx.Ava.Systems.PlayReport
         /// <summary>
         /// The entire play report.
         /// </summary>
-        public Horizon.Prepo.Types.PlayReport PlayReport { get; init; }
+        public Horizon.Sdk.Prepo.Types.PlayReport PlayReport { get; init; }
 
         /// <summary>
         /// The matched value from the Play Report.

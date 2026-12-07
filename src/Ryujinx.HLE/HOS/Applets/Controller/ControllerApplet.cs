@@ -1,31 +1,27 @@
 using Microsoft.IO;
 using Ryujinx.Common.Logging;
 using Ryujinx.Common.Memory;
-using Ryujinx.HLE.HOS.Services.Am.AppletAE;
-using Ryujinx.HLE.HOS.Services.Hid;
-using Ryujinx.HLE.HOS.Services.Hid.Types;
+using Ryujinx.Horizon.Results;
+using Ryujinx.Horizon.Sdk.Am.Types;
+using Ryujinx.Horizon.Sdk.Hid.Types;
+using Ryujinx.Horizon.Sdk.Hid.Types.Npad;
+using Ryujinx.Horizon.Services.AppletManager;
+using Ryujinx.Horizon.Services.Hid;
 using System;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using static Ryujinx.HLE.HOS.Services.Hid.HidServer.HidUtils;
+using static Ryujinx.Horizon.Sdk.Hid.HidUtils;
 
-namespace Ryujinx.HLE.HOS.Applets
+namespace Ryujinx.HLE.HOS.Applets.Controller
 {
     internal class ControllerApplet : IApplet
     {
-        private readonly Horizon _system;
-
         private AppletSession _normalSession;
 
         public event EventHandler AppletStateChanged;
 
-        public ControllerApplet(Horizon system)
-        {
-            _system = system;
-        }
-
-        public ResultCode Start(AppletSession normalSession, AppletSession interactiveSession)
+        public Result Start(AppletSession normalSession, AppletSession interactiveSession)
         {
             _normalSession = normalSession;
 
@@ -34,14 +30,14 @@ namespace Ryujinx.HLE.HOS.Applets
             ControllerSupportArgPrivate privateArg = IApplet.ReadStruct<ControllerSupportArgPrivate>(controllerSupportArgPrivate);
 
             Logger.Stub?.PrintStub(LogClass.ServiceHid, $"ControllerApplet ArgPriv {privateArg.PrivateSize} {privateArg.ArgSize} {privateArg.Mode} " +
-                        $"HoldType:{(NpadJoyHoldType)privateArg.NpadJoyHoldType} StyleSets:{(ControllerType)privateArg.NpadStyleSet}");
+                        $"HoldType:{(NpadJoyHoldType)privateArg.NpadJoyHoldType} StyleSets:{(NpadStyleTag)privateArg.NpadStyleSet}");
 
             if (privateArg.Mode != ControllerSupportMode.ShowControllerSupport)
             {
                 _normalSession.Push(BuildResponse()); // Dummy response for other modes
                 AppletStateChanged?.Invoke(this, null);
 
-                return ResultCode.Success;
+                return Result.Success;
             }
 
             byte[] controllerSupportArg = _normalSession.Pop();
@@ -85,18 +81,18 @@ namespace Ryujinx.HLE.HOS.Applets
 
             int configuredCount;
             PlayerIndex primaryIndex;
-            while (!_system.Device.Hid.Npads.Validate(playerMin, playerMax, (ControllerType)privateArg.NpadStyleSet, out configuredCount, out primaryIndex))
+            while (!HidService.HidImpl.Npads.Validate(playerMin, playerMax, (NpadStyleTag)privateArg.NpadStyleSet, out configuredCount, out primaryIndex))
             {
                 ControllerAppletUIArgs uiArgs = new()
                 {
                     PlayerCountMin = playerMin,
                     PlayerCountMax = playerMax,
-                    SupportedStyles = (ControllerType)privateArg.NpadStyleSet,
-                    SupportedPlayers = _system.Device.Hid.Npads.GetSupportedPlayers(),
-                    IsDocked = _system.State.DockedMode,
+                    SupportedStyles = (NpadStyleTag)privateArg.NpadStyleSet,
+                    SupportedPlayers = HidService.HidImpl.Npads.GetSupportedPlayers(),
+                    IsDocked = Switch.Current.System.State.DockedMode,
                 };
 
-                if (!_system.Device.UIHandler.DisplayMessageDialog(uiArgs))
+                if (!Switch.Current.UIHandler.DisplayMessageDialog(uiArgs))
                 {
                     break;
                 }
@@ -113,9 +109,9 @@ namespace Ryujinx.HLE.HOS.Applets
             _normalSession.Push(BuildResponse(result));
             AppletStateChanged?.Invoke(this, null);
 
-            _system.ReturnFocus();
+            AmService.AppletManager.ReturnFocus();
 
-            return ResultCode.Success;
+            return Result.Success;
         }
 
         private static byte[] BuildResponse(ControllerSupportResultInfo result)
@@ -133,7 +129,7 @@ namespace Ryujinx.HLE.HOS.Applets
             using RecyclableMemoryStream stream = MemoryStreamManager.Shared.GetStream();
             using BinaryWriter writer = new(stream);
 
-            writer.Write((ulong)ResultCode.Success);
+            writer.Write((ulong)Result.Success);
 
             return stream.ToArray();
         }

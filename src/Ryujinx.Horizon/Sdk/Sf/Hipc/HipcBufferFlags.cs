@@ -3,7 +3,7 @@ using System;
 namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 {
     [Flags]
-    enum HipcBufferFlags : byte
+    public enum HipcBufferFlags : byte
     {
         In = 1 << 0,
         Out = 1 << 1,

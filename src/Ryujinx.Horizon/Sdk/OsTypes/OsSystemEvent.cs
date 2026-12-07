@@ -1,4 +1,4 @@
-using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Results;
 using Ryujinx.Horizon.Sdk.OsTypes.Impl;
 using System;
 

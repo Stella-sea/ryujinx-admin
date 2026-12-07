@@ -14,12 +14,11 @@ namespace Ryujinx.Cpu.LightningJit.State
         internal nint NativeContextPtr => _nativeContext.BasePtr;
 
         private bool _interrupted;
-        private readonly ICounter _counter;
 
         public ulong Pc => _nativeContext.GetPc();
 
-        public ulong CntfrqEl0 => _counter.Frequency;
-        public ulong CntpctEl0 => _counter.Counter;
+        public ulong CntfrqEl0 => TickSource.Frequency;
+        public ulong CntpctEl0 => TickSource.Count;
 
         public long TpidrEl0
         {
@@ -87,10 +86,9 @@ namespace Ryujinx.Cpu.LightningJit.State
         internal int ShouldStep;
         public ulong DebugPc { get; set; }
 
-        public ExecutionContext(IJitMemoryAllocator allocator, ICounter counter, ExceptionCallbacks exceptionCallbacks)
+        public ExecutionContext(IJitMemoryAllocator allocator, ExceptionCallbacks exceptionCallbacks)
         {
             _nativeContext = new NativeContext(allocator);
-            _counter = counter;
             _interruptCallback = exceptionCallbacks.InterruptCallback;
             _breakCallback = exceptionCallbacks.BreakCallback;
             _stepCallback = exceptionCallbacks.StepCallback;

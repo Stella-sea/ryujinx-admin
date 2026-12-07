@@ -1,6 +1,9 @@
 using Ryujinx.Common.Logging;
 using Ryujinx.Common.UI;
-using Ryujinx.HLE.FileSystem;
+using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Sdk.Ncm.Impl;
+using Ryujinx.Horizon.Sdk.Ncm.Types;
+using Ryujinx.Horizon.Services.Ncm;
 using System;
 using System.IO;
 
@@ -11,20 +14,20 @@ namespace Ryujinx.Ava.Utilities
     /// </summary>
     public static class SetupValidator
     {
-        public static bool IsFirmwareValid(ContentManager contentManager, out UserError error)
+        public static bool IsFirmwareValid(out UserError error)
         {
-            error = contentManager.GetCurrentFirmwareVersion() != null
+            error = NcmService.ContentManager.GetCurrentFirmwareVersion() != null
                 ? UserError.Success
                 : UserError.NoFirmware;
 
             return error is UserError.Success;
         }
 
-        public static bool CanFixStartApplication(ContentManager contentManager, string baseApplicationPath, UserError error, out SystemVersion firmwareVersion)
+        public static bool CanFixStartApplication(string baseApplicationPath, UserError error, out SystemVersion firmwareVersion)
         {
             try
             {
-                firmwareVersion = contentManager.VerifyFirmwarePackage(baseApplicationPath);
+                firmwareVersion = NcmService.ContentManager.VerifyFirmwarePackage(baseApplicationPath);
             }
             catch (Exception)
             {
@@ -34,7 +37,7 @@ namespace Ryujinx.Ava.Utilities
             return error == UserError.NoFirmware && Path.GetExtension(baseApplicationPath).Equals(".xci", StringComparison.OrdinalIgnoreCase) && firmwareVersion != null;
         }
 
-        public static bool TryFixStartApplication(ContentManager contentManager, string baseApplicationPath, UserError error, out UserError outError)
+        public static bool TryFixStartApplication(string baseApplicationPath, UserError error, out UserError outError)
         {
             if (error == UserError.NoFirmware)
             {
@@ -47,7 +50,7 @@ namespace Ryujinx.Ava.Utilities
 
                     try
                     {
-                        firmwareVersion = contentManager.VerifyFirmwarePackage(baseApplicationPath);
+                        firmwareVersion = NcmService.ContentManager.VerifyFirmwarePackage(baseApplicationPath);
                     }
                     catch (Exception)
                     {
@@ -61,7 +64,7 @@ namespace Ryujinx.Ava.Utilities
                         {
                             Logger.Info?.Print(LogClass.Application, $"Installing firmware {firmwareVersion.VersionString}");
 
-                            contentManager.InstallFirmware(baseApplicationPath);
+                            NcmService.ContentManager.InstallFirmware(baseApplicationPath);
 
                             Logger.Info?.Print(LogClass.Application, $"System version {firmwareVersion.VersionString} successfully installed.");
 
@@ -82,7 +85,7 @@ namespace Ryujinx.Ava.Utilities
             return false;
         }
 
-        public static bool CanStartApplication(ContentManager contentManager, string baseApplicationPath, out UserError error)
+        public static bool CanStartApplication(string baseApplicationPath, out UserError error)
         {
             if (Directory.Exists(baseApplicationPath) || File.Exists(baseApplicationPath))
             {
@@ -95,7 +98,7 @@ namespace Ryujinx.Ava.Utilities
                     return true;
                 }
 
-                return IsFirmwareValid(contentManager, out error);
+                return IsFirmwareValid(out error);
             }
 
             error = UserError.ApplicationNotFound;

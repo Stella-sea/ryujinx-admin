@@ -8,11 +8,12 @@ using Ryujinx.Ava.UI.Controls;
 using Ryujinx.Ava.UI.Helpers;
 using Ryujinx.Ava.UI.ViewModels;
 using Ryujinx.Common.Logging;
-using Ryujinx.HLE.HOS.Services.Account.Acc;
+using Ryujinx.Horizon.Sdk.Account;
+using Ryujinx.Horizon.Sdk.Account.Types;
 using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using UserProfile = Ryujinx.Ava.UI.Models.UserProfile;
-using UserProfileSft = Ryujinx.HLE.HOS.Services.Account.Acc.UserProfile;
+using UserProfileSft = Ryujinx.Horizon.Sdk.Account.Types.UserProfile;
 
 namespace Ryujinx.Ava.UI.Applet
 {
@@ -83,12 +84,12 @@ namespace Ryujinx.Ava.UI.Applet
             }
         }
 
-        public static async Task<(UserId Id, bool Result)> ShowInputDialog(ProfileSelectorDialogViewModel viewModel)
+        public static async Task<(Uid Id, bool Result)> ShowInputDialog(ProfileSelectorDialogViewModel viewModel)
         {
 
             if (ConfigurationState.Instance.System.SkipUserProfilesManager)
             {
-                UserId defaultId = viewModel.SelectedUserId;
+                Uid defaultId = viewModel.SelectedUserId;
                 return (defaultId, true);
             }
 
@@ -102,7 +103,7 @@ namespace Ryujinx.Ava.UI.Applet
                 Padding = new Thickness(0)
             };
 
-            UserId result = UserId.Null;
+            Uid result = default;
             bool input = false;
 
             contentDialog.Closed += Handler;
@@ -120,7 +121,7 @@ namespace Ryujinx.Ava.UI.Applet
                 }
                 else
                 {
-                    result = UserId.Null;
+                    result = default;
                     input = false;
                 }
             }

@@ -1,17 +1,18 @@
-using Ryujinx.Horizon.Common;
-
 namespace Ryujinx.Horizon.Sdk.Arp
 {
-    static class ArpResult
+    public enum ArpResult
     {
-        private const int ModuleId = 157;
+        ModuleId = 157,
+        ErrorCodeShift = 9,
 
-        public static Result InvalidArgument => new(ModuleId, 30);
-        public static Result InvalidPid => new(ModuleId, 31);
-        public static Result InvalidPointer => new(ModuleId, 32);
-        public static Result DataAlreadyBound => new(ModuleId, 42);
-        public static Result AllocationFailed => new(ModuleId, 63);
-        public static Result NoFreeInstance => new(ModuleId, 101);
-        public static Result InvalidInstanceId => new(ModuleId, 102);
+        Success = 0,
+        
+        InvalidArgument = (30 << ErrorCodeShift) | ModuleId,
+        InvalidPid = (31 << ErrorCodeShift) | ModuleId,
+        InvalidPointer = (32 << ErrorCodeShift) | ModuleId,
+        DataAlreadyBound = (42 << ErrorCodeShift) | ModuleId,
+        AllocationFailed = (63 << ErrorCodeShift) | ModuleId,
+        NoFreeInstance = (10 << ErrorCodeShift) | ModuleId,
+        InvalidInstanceId = (10 << ErrorCodeShift) | ModuleId
     }
 }

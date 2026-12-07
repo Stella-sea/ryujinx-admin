@@ -16,7 +16,7 @@ namespace Ryujinx.Graphics.Gpu
     /// <summary>
     /// GPU emulation context.
     /// </summary>
-    public sealed class GpuContext : IDisposable
+    public sealed class GpuContext :  IDisposable
     {
         private const int NsToTicksFractionNumerator = 384;
         private const int NsToTicksFractionDenominator = 625;

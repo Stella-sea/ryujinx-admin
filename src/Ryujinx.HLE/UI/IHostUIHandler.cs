@@ -1,10 +1,13 @@
 using Ryujinx.HLE.HOS.Applets;
-using Ryujinx.HLE.HOS.Services.Account.Acc;
-using Ryujinx.HLE.HOS.Services.Am.AppletOE.ApplicationProxyService.ApplicationProxy.Types;
+using Ryujinx.HLE.HOS.Applets.Controller;
+using Ryujinx.HLE.HOS.Applets.SoftwareKeyboard;
+using Ryujinx.Horizon.Sdk.Account;
+using Ryujinx.Horizon.Sdk.Account.Types;
+using Ryujinx.Horizon.Sdk.Am.Types;
 
 namespace Ryujinx.HLE.UI
 {
-    public interface IHostUIHandler
+    public interface IHostUIHandler : IUIHandler
     {
         /// <summary>
         /// Displays an Input Dialog box to the user and blocks until text is entered.
@@ -38,14 +41,6 @@ namespace Ryujinx.HLE.UI
         void DisplayCabinetMessageDialog();
 
         /// <summary>
-        /// Tell the UI that we need to transition to another program.
-        /// </summary>
-        /// <param name="device">The device instance.</param>
-        /// <param name="kind">The program kind.</param>
-        /// <param name="value">The value associated to the <paramref name="kind"/>.</param>
-        void ExecuteProgram(Switch device, ProgramSpecifyKind kind, ulong value);
-
-        /// <summary>
         /// Displays a Message Dialog box specific to Error Applet and blocks until it is closed.
         /// </summary>
         /// <returns>False when OK is pressed, True when another button (Details) is pressed.</returns>
@@ -68,10 +63,5 @@ namespace Ryujinx.HLE.UI
         /// Displays the player select dialog and returns the selected profile.
         /// </summary>
         UserProfile ShowPlayerSelectDialog();
-        
-        /// <summary>
-        /// Takes a screenshot from the current renderer and saves it in the screenshots folder.
-        /// </summary>
-        void TakeScreenshot();
     }
 }

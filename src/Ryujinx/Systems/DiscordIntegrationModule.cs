@@ -54,7 +54,7 @@ namespace Ryujinx.Ava.Systems
 
             ConfigurationState.Instance.EnableDiscordIntegration.Event += Update;
             TitleIDs.CurrentApplication.Event += (_, e) => Use(e.NewValue);
-            HorizonStatic.PlayReport += HandlePlayReport;
+            Horizon.Horizon.PlayReport += HandlePlayReport;
             PlayReports.Initialize();
         }
 
@@ -84,10 +84,10 @@ namespace Ryujinx.Ava.Systems
 
         public static void Use(Optional<string> titleId)
         {
-            if (titleId.TryGet(out string tid) && Switch.Shared.Processes.ActiveApplication is not null)
+            if (titleId.TryGet(out string tid) && Switch.Current.Processes.ActiveApplication is not null)
                 SwitchToPlayingState(
                     ApplicationLibrary.LoadAndSaveMetaData(tid),
-                    Switch.Shared.Processes.ActiveApplication
+                    Switch.Current.Processes.ActiveApplication
                 );
             else
                 SwitchToMainState();
@@ -123,7 +123,7 @@ namespace Ryujinx.Ava.Systems
             _currentApp = null;
         }
 
-        private static void HandlePlayReport(Horizon.Prepo.Types.PlayReport playReport)
+        private static void HandlePlayReport(Horizon.Sdk.Prepo.Types.PlayReport playReport)
         {
             if (_discordClient is null)
                 return;

@@ -2,7 +2,10 @@ using Ryujinx.Common;
 using Ryujinx.Common.Configuration.Hid;
 using Ryujinx.Common.Configuration.Hid.Controller;
 using Ryujinx.Common.Configuration.Hid.Keyboard;
-using Ryujinx.HLE.HOS.Services.Hid;
+using Ryujinx.Horizon;
+using Ryujinx.Horizon.Sdk.Hid.Types;
+using Ryujinx.Horizon.Sdk.Hid.Types.HidDevices;
+using Ryujinx.Horizon.Services.Hid;
 using System;
 using System.Buffers;
 using System.Collections.Generic;
@@ -13,7 +16,7 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using CemuHookClient = Ryujinx.Input.Motion.CemuHook.Client;
 using ControllerType = Ryujinx.Common.Configuration.Hid.ControllerType;
-using PlayerIndex = Ryujinx.HLE.HOS.Services.Hid.PlayerIndex;
+using PlayerIndex = Ryujinx.Horizon.Sdk.Hid.Types.Npad.PlayerIndex;
 using Switch = Ryujinx.HLE.Switch;
 
 namespace Ryujinx.Input.HLE
@@ -40,7 +43,6 @@ namespace Ryujinx.Input.HLE
         private List<PlayerInputAssignment> _playerInputAssignments;
         private bool _enableKeyboard;
         private bool _enableMouse;
-        private Switch _device;
         
         private readonly List<GamepadInput> _hleInputStates = [];
         private readonly List<SixAxisInput> _hleMotionStates = new(NpadDevices.MaxControllers);
@@ -74,7 +76,7 @@ namespace Ryujinx.Input.HLE
                     }
                 }
 
-                _device.Hid.RefreshInputConfig(validInputs);
+                HidService.HidImpl.RefreshInputConfig(validInputs);
             }
         }
 
@@ -241,7 +243,7 @@ namespace Ryujinx.Input.HLE
                 _enableKeyboard = enableKeyboard;
                 _enableMouse = enableMouse;
 
-                _device.Hid.RefreshInputConfig(validInputs);
+                HidService.HidImpl.RefreshInputConfig(validInputs);
             }
         }
 
@@ -367,15 +369,16 @@ namespace Ryujinx.Input.HLE
             }
         }
 
-        public void Initialize(Switch device, List<InputConfig> inputConfig, bool enableKeyboard, bool enableMouse)
+        public void Initialize(List<InputConfig> inputConfig, bool enableKeyboard, bool enableMouse)
         {
-            Initialize(device, inputConfig, [], enableKeyboard, enableMouse);
+            Initialize(inputConfig, [], enableKeyboard, enableMouse);
         }
 
-        public void Initialize(Switch device, List<InputConfig> inputConfig, List<PlayerInputAssignment> playerInputAssignments, bool enableKeyboard, bool enableMouse)
+        public void Initialize(List<InputConfig> inputConfig, List<PlayerInputAssignment> playerInputAssignments, bool enableKeyboard, bool enableMouse)
         {
-            _device = device;
-            _device.Configuration.RefreshInputConfig = RefreshInputConfigForHLE;
+            Horizon.Horizon.CurrentProcessBackup = HidService.HidProcess;
+            
+            Switch.Current.RefreshInputConfig = RefreshInputConfigForHLE;
 
             ReloadConfiguration(inputConfig, playerInputAssignments, enableKeyboard, enableMouse);
         }
@@ -406,11 +409,11 @@ namespace Ryujinx.Input.HLE
 
                         controller.UpdateUserConfiguration(inputConfig);
                         controller.Update();
-                        controller.UpdateRumble(_device.Hid.Npads.GetRumbleQueue(playerIndex));
+                        controller.UpdateRumble(HidService.HidImpl.Npads.GetRumbleQueue(playerIndex));
 
                         inputState = controller.GetHLEInputState();
 
-                        inputState.Buttons |= _device.Hid.UpdateStickButtons(inputState.LStick, inputState.RStick);
+                        inputState.Buttons |= HidService.HidImpl.UpdateStickButtons(inputState.LStick, inputState.RStick);
 
                         isJoyconPair = inputConfig.ControllerType == ControllerType.JoyconPair;
 
@@ -443,12 +446,12 @@ namespace Ryujinx.Input.HLE
                     hleKeyboardInput = NpadController.GetHLEKeyboardInput(_keyboardDriver);
                 }
 
-                _device.Hid.Npads.Update(_hleInputStates);
-                _device.Hid.Npads.UpdateSixAxis(_hleMotionStates);
+                HidService.HidImpl.Npads.Update(_hleInputStates);
+                HidService.HidImpl.Npads.UpdateSixAxis(_hleMotionStates);
 
                 if (hleKeyboardInput.HasValue)
                 {
-                    _device.Hid.Keyboard.Update(hleKeyboardInput.Value);
+                    HidService.HidImpl.Keyboard.Update(hleKeyboardInput.Value);
                 }
 
                 if (_enableMouse)
@@ -486,16 +489,16 @@ namespace Ryujinx.Input.HLE
 
                     Vector2 position = IMouse.GetScreenPosition(mouseInput.Position, mouse.ClientSize, aspectRatio);
 
-                    _device.Hid.Mouse.Update((int)position.X, (int)position.Y, buttons, (int)mouseInput.Scroll.X, (int)mouseInput.Scroll.Y, true);
+                    HidService.HidImpl.Mouse.Update((int)position.X, (int)position.Y, buttons, (int)mouseInput.Scroll.X, (int)mouseInput.Scroll.Y, true);
                     
                     ArrayPool<bool>.Shared.Return(mouseInput.ButtonState);
                 }
                 else
                 {
-                    _device.Hid.Mouse.Update(0, 0);
+                    HidService.HidImpl.Mouse.Update(0, 0);
                 }
 
-                _device.TamperMachine.UpdateInput(_hleInputStates);
+                Switch.Current.TamperMachine.UpdateInput(_hleInputStates);
             }
         }
 

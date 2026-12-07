@@ -1,9 +1,9 @@
-using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Results;
 using System;
 
 namespace Ryujinx.Horizon.Sdk.Sf.Cmif
 {
-    class ServiceObjectHolder
+    public class ServiceObjectHolder
     {
         public IServiceObject ServiceObject { get; }
 
@@ -29,6 +29,11 @@ namespace Ryujinx.Horizon.Sdk.Sf.Cmif
         public Result ProcessMessage(ref ServiceDispatchContext context, ReadOnlySpan<byte> inRawData)
         {
             return _dispatchMeta.DispatchTable.ProcessMessage(ref context, inRawData);
+        }
+        
+        public Result ProcessTipcMessage(ref ServiceDispatchContext context, int commandId, ReadOnlySpan<byte> inRawData)
+        {
+            return _dispatchMeta.DispatchTable.ProcessTipcMessage(ref context, commandId, inRawData);
         }
     }
 }

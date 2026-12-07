@@ -11,10 +11,14 @@ using Ryujinx.Ava.UI.Windows;
 using Ryujinx.Common;
 using Ryujinx.HLE;
 using Ryujinx.HLE.HOS.Applets;
+using Ryujinx.HLE.HOS.Applets.Controller;
 using Ryujinx.HLE.HOS.Applets.SoftwareKeyboard;
-using Ryujinx.HLE.HOS.Services.Account.Acc;
-using Ryujinx.HLE.HOS.Services.Am.AppletOE.ApplicationProxyService.ApplicationProxy.Types;
 using Ryujinx.HLE.UI;
+using Ryujinx.Horizon.Sdk.Account;
+using Ryujinx.Horizon.Sdk.Account.Types;
+using Ryujinx.Horizon.Sdk.Am.Types;
+using Ryujinx.Horizon.Services.Account;
+using Ryujinx.Horizon.Services.AppletManager;
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -93,7 +97,7 @@ namespace Ryujinx.Ava.UI.Applet
                             opened = true;
 
                             _parent.SettingsWindow =
-                                new SettingsWindow(_parent.VirtualFileSystem, _parent.ContentManager);
+                                new SettingsWindow(_parent.VirtualFileSystem);
 
                             await StyleableAppWindow.ShowAsync(_parent.SettingsWindow, window);
 
@@ -222,9 +226,9 @@ namespace Ryujinx.Ava.UI.Applet
             dialogCloseEvent.WaitOne();
         }
 
-        public void ExecuteProgram(Switch device, ProgramSpecifyKind kind, ulong value)
+        public void ExecuteProgram(ProgramSpecifyKind kind, ulong value)
         {
-            device.Configuration.UserChannelPersistence.ExecuteProgram(kind, value);
+            AmService.UserChannelPersistence.ExecuteProgram(kind, value);
             _parent.ViewModel.AppHost?.Stop();
         }
 
@@ -276,9 +280,9 @@ namespace Ryujinx.Ava.UI.Applet
 
         public UserProfile ShowPlayerSelectDialog()
         {
-            UserId selected = UserId.Null;
+            Uid selected = default;
             byte[] defaultGuestImage = EmbeddedResources.Read("Ryujinx.HLE/HOS/Services/Account/Acc/GuestUserImage.jpg");
-            UserProfile guest = new(new UserId("00000000000000000000000000000080"), "Guest", defaultGuestImage);
+            UserProfile guest = new(new Uid("00000000000000000000000000000080"), "Guest", defaultGuestImage);
 
             ManualResetEvent dialogCloseEvent = new(false);
 
@@ -287,7 +291,7 @@ namespace Ryujinx.Ava.UI.Applet
                 ObservableCollection<BaseModel> profiles = [];
                 NavigationDialogHost nav = new();
 
-                _parent.AccountManager.GetAllUsers()
+                AccountService.AccountManager.GetAllUsers()
                     .OrderBy(x => x.Name)
                     .ForEach(profile => profiles.Add(new Models.UserProfile(profile, nav)));
 
@@ -295,7 +299,7 @@ namespace Ryujinx.Ava.UI.Applet
                 ProfileSelectorDialogViewModel viewModel = new()
                 {
                     Profiles = profiles,
-                    SelectedUserId = _parent.AccountManager.LastOpenedUser.UserId
+                    SelectedUserId = AccountService.AccountManager.LastOpenedUser.UserId
                 };
                 (selected, _) = await ProfileSelectorDialog.ShowInputDialog(viewModel);
 
@@ -304,18 +308,18 @@ namespace Ryujinx.Ava.UI.Applet
 
             dialogCloseEvent.WaitOne();
 
-            UserProfile profile = _parent.AccountManager.LastOpenedUser;
+            UserProfile profile = AccountService.AccountManager.LastOpenedUser;
             if (selected == guest.UserId)
             {
                 profile = guest;
             }
-            else if (selected == UserId.Null)
+            else if (selected == default)
             {
                 profile = null;
             }
             else
             {
-                foreach (UserProfile p in _parent.AccountManager.GetAllUsers())
+                foreach (UserProfile p in AccountService.AccountManager.GetAllUsers())
                 {
                     if (p.UserId == selected)
                     {

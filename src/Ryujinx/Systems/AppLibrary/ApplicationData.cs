@@ -13,8 +13,9 @@ using Ryujinx.Ava.Systems.PlayReport;
 using Ryujinx.Ava.Utilities;
 using Ryujinx.Common.Configuration;
 using Ryujinx.Common.Logging;
-using Ryujinx.HLE.FileSystem;
 using Ryujinx.HLE.Loaders.Processes.Extensions;
+using Ryujinx.Horizon.Sdk.Fssrv.Impl;
+using Ryujinx.Horizon.Sdk.Ncm.Impl;
 using System;
 using System.IO;
 using System.Linq;
@@ -29,14 +30,12 @@ namespace Ryujinx.Ava.Systems.AppLibrary
         public byte[] Icon { get; set; }
         public string Name { get; set; } = "Unknown";
 
-        private ulong _id;
-
         public ulong Id
         {
-            get => _id;
+            get;
             set
             {
-                _id = value;
+                field = value;
 
                 Compatibility = CompatibilityDatabase.Find(value);
                 RichPresenceSpec = PlayReports.Analyzer.TryGetSpec(IdString, out GameSpec gameSpec)
@@ -44,6 +43,7 @@ namespace Ryujinx.Ava.Systems.AppLibrary
                     : default(Optional<GameSpec>);
             }
         }
+
         public Optional<GameSpec> RichPresenceSpec { get; set; }
 
         public string Developer { get; set; } = "Unknown";

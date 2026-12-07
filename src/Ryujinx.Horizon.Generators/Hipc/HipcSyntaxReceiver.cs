@@ -8,11 +8,11 @@ namespace Ryujinx.Horizon.Generators.Hipc
 {
     class HipcSyntaxReceiver : ISyntaxReceiver
     {
-        public List<CommandInterface> CommandInterfaces { get; }
+        public List<ClassDeclarationSyntax> Classes { get; }
 
         public HipcSyntaxReceiver()
         {
-            CommandInterfaces = [];
+            Classes = [];
         }
 
         public void OnVisitSyntaxNode(SyntaxNode syntaxNode)
@@ -24,34 +24,7 @@ namespace Ryujinx.Horizon.Generators.Hipc
                     return;
                 }
 
-                CommandInterface commandInterface = new(classDeclaration);
-
-                foreach (MemberDeclarationSyntax memberDeclaration in classDeclaration.Members)
-                {
-                    if (memberDeclaration is MethodDeclarationSyntax methodDeclaration)
-                    {
-                        VisitMethod(commandInterface, methodDeclaration);
-                    }
-                }
-
-                CommandInterfaces.Add(commandInterface);
-            }
-        }
-
-        private void VisitMethod(CommandInterface commandInterface, MethodDeclarationSyntax methodDeclaration)
-        {
-            string attributeName = HipcGenerator.CommandAttributeName.Replace("Attribute", string.Empty);
-
-            if (methodDeclaration.AttributeLists.Count != 0)
-            {
-                foreach (AttributeListSyntax attributeList in methodDeclaration.AttributeLists)
-                {
-                    if (attributeList.Attributes.Any(x => x.Name.ToString().Contains(attributeName)))
-                    {
-                        commandInterface.CommandImplementations.Add(methodDeclaration);
-                        break;
-                    }
-                }
+                Classes.Add(classDeclaration);
             }
         }
     }

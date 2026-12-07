@@ -1,6 +1,7 @@
 using NUnit.Framework;
-using Ryujinx.HLE.HOS.Services.Caps;
-using Ryujinx.HLE.HOS.Services.Caps.Types;
+using Ryujinx.Horizon.Sdk.Capsrv;
+using Ryujinx.Horizon.Sdk.Capsrv.Types;
+using Ryujinx.Horizon.Services.Capture;
 using SkiaSharp;
 using System;
 using System.IO;
@@ -27,13 +28,13 @@ namespace Ryujinx.Tests.HLE
             CaptureManager captureManager = CreateCaptureManager(tempSdCard.Path);
             byte[] screenshotData = new byte[ScreenshotDataSize - 1];
 
-            ResultCode result = captureManager.SaveScreenShot(
+            CapsResult result = captureManager.SaveScreenShot(
                 screenshotData,
-                appletResourceUserId: 0,
+                appletResourceUserId: default,
                 titleId: 0x0100000000001000,
                 out _);
 
-            Assert.That(result, Is.EqualTo(ResultCode.NullInputBuffer));
+            Assert.That(result, Is.EqualTo(CapsResult.NullInputBuffer));
             Assert.That(Directory.Exists(Path.Combine(tempSdCard.Path, "Nintendo", "Album")), Is.False);
         }
 
@@ -45,9 +46,9 @@ namespace Ryujinx.Tests.HLE
             CaptureManager captureManager = CreateCaptureManager(tempSdCard.Path);
             byte[] screenshotData = CreateTestPattern(ScreenshotDataSize);
 
-            ResultCode result = captureManager.SaveScreenShot(
+            CapsResult result = captureManager.SaveScreenShot(
                 screenshotData,
-                appletResourceUserId: 0,
+                appletResourceUserId: default,
                 titleId: 0x0100000000001000,
                 out ApplicationAlbumEntry applicationAlbumEntry);
 
@@ -57,12 +58,12 @@ namespace Ryujinx.Tests.HLE
 
             Assert.Multiple(() =>
             {
-                Assert.That(result, Is.EqualTo(ResultCode.Success));
+                Assert.That(result, Is.EqualTo(CapsResult.Success));
                 Assert.That(bitmap.Width, Is.EqualTo(ScreenshotWidth));
                 Assert.That(bitmap.Height, Is.EqualTo(ScreenshotHeight));
-                Assert.That(applicationAlbumEntry.TitleId, Is.EqualTo(0x0100000000001000));
+                Assert.That(applicationAlbumEntry.AES256, Is.EqualTo(0x0100000000001000));
                 Assert.That(applicationAlbumEntry.AlbumStorage, Is.EqualTo(AlbumStorage.Sd));
-                Assert.That(applicationAlbumEntry.ContentType, Is.EqualTo(ContentType.Screenshot));
+                Assert.That(applicationAlbumEntry.AlbumFileContents, Is.EqualTo(AlbumFileContents.Screenshot));
                 Assert.That(applicationAlbumEntry.Unknown0x1f, Is.EqualTo(1));
             });
         }
@@ -75,9 +76,9 @@ namespace Ryujinx.Tests.HLE
             CaptureManager captureManager = CreateCaptureManager(tempSdCard.Path);
             byte[] screenshotData = CreateTestPattern(PaddedScreenshotDataSize);
 
-            ResultCode result = captureManager.SaveScreenShot(
+            CapsResult result = captureManager.SaveScreenShot(
                 screenshotData,
-                appletResourceUserId: 0,
+                appletResourceUserId: default,
                 titleId: 0x0100000000001000,
                 out ApplicationAlbumEntry applicationAlbumEntry);
 
@@ -87,10 +88,10 @@ namespace Ryujinx.Tests.HLE
 
             Assert.Multiple(() =>
             {
-                Assert.That(result, Is.EqualTo(ResultCode.Success));
+                Assert.That(result, Is.EqualTo(CapsResult.Success));
                 Assert.That(bitmap.Width, Is.EqualTo(ScreenshotWidth));
                 Assert.That(bitmap.Height, Is.EqualTo(ScreenshotHeight));
-                Assert.That(applicationAlbumEntry.TitleId, Is.EqualTo(0x0100000000001000));
+                Assert.That(applicationAlbumEntry.AES256, Is.EqualTo(0x0100000000001000));
             });
         }
 
@@ -102,15 +103,15 @@ namespace Ryujinx.Tests.HLE
             CaptureManager captureManager = CreateCaptureManager(tempSdCard.Path);
             byte[] screenshotData = CreateTestPattern(ScreenshotDataSize);
 
-            ResultCode firstResult = captureManager.SaveScreenShot(
+            CapsResult firstResult = captureManager.SaveScreenShot(
                 screenshotData,
-                appletResourceUserId: 0,
+                appletResourceUserId: default,
                 titleId: 0x0100000000001000,
                 out _);
 
-            ResultCode secondResult = captureManager.SaveScreenShot(
+            CapsResult secondResult = captureManager.SaveScreenShot(
                 screenshotData,
-                appletResourceUserId: 0,
+                appletResourceUserId: default,
                 titleId: 0x0100000000001000,
                 out _);
 
@@ -121,8 +122,8 @@ namespace Ryujinx.Tests.HLE
 
             Assert.Multiple(() =>
             {
-                Assert.That(firstResult, Is.EqualTo(ResultCode.Success));
-                Assert.That(secondResult, Is.EqualTo(ResultCode.Success));
+                Assert.That(firstResult, Is.EqualTo(CapsResult.Success));
+                Assert.That(secondResult, Is.EqualTo(CapsResult.Success));
                 Assert.That(files, Has.Length.EqualTo(2));
             });
         }

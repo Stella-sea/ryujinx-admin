@@ -1,6 +1,8 @@
-using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Kernel.SupervisorCall;
+using Ryujinx.Horizon.Results;
 using Ryujinx.Horizon.Sdk.Sf.Cmif;
 using Ryujinx.Horizon.Sdk.Sf.Hipc;
+using Ryujinx.Horizon.Sdk.Sf.Tipc;
 using Ryujinx.Memory;
 using System;
 
@@ -10,10 +12,10 @@ namespace Ryujinx.Horizon.Sdk
     {
         public static Result SendRequest(out CmifResponse response, int sessionHandle, uint requestId, bool sendPid, scoped ReadOnlySpan<byte> data)
         {
-            ulong tlsAddress = HorizonStatic.ThreadContext.TlsAddress;
+            ulong tlsAddress = Horizon.CurrentThread.ThreadContext.TlsAddress;
             int tlsSize = Api.TlsMessageBufferSize;
 
-            using (WritableRegion tlsRegion = HorizonStatic.AddressSpace.GetWritableRegion(tlsAddress, tlsSize))
+            using (WritableRegion tlsRegion = Horizon.GetCurrentProcess().CpuMemory.GetWritableRegion(tlsAddress, tlsSize))
             {
                 CmifRequest request = CmifMessage.CreateRequest(tlsRegion.Memory.Span, new CmifRequestFormat
                 {
@@ -25,16 +27,45 @@ namespace Ryujinx.Horizon.Sdk
                 data.CopyTo(request.Data);
             }
 
-            Result result = HorizonStatic.Syscall.SendSyncRequest(sessionHandle);
+            Result result = Syscall.SendSyncRequest(sessionHandle);
 
-            if (result.IsFailure)
+            if (result.IsFailure())
             {
                 response = default;
 
                 return result;
             }
 
-            return CmifMessage.ParseResponse(out response, HorizonStatic.AddressSpace.GetWritableRegion(tlsAddress, tlsSize).Memory.Span, false, 0);
+            return CmifMessage.ParseResponse(out response, Horizon.GetCurrentProcess().CpuMemory.GetWritableRegion(tlsAddress, tlsSize).Memory.Span, false, 0);
+        }
+        
+        public static Result SendTipcRequest(out CmifResponse response, int sessionHandle, uint requestId, bool sendPid, scoped ReadOnlySpan<byte> data)
+        {
+            ulong tlsAddress = Horizon.CurrentThread.ThreadContext.TlsAddress;
+            int tlsSize = Api.TlsMessageBufferSize;
+
+            using (WritableRegion tlsRegion = Horizon.GetCurrentProcess().CpuMemory.GetWritableRegion(tlsAddress, tlsSize))
+            {
+                CmifRequest request = TipcMessage.CreateRequest(tlsRegion.Memory.Span, new CmifRequestFormat
+                {
+                    DataSize = data.Length,
+                    RequestId = requestId,
+                    SendPid = sendPid,
+                });
+
+                data.CopyTo(request.Data);
+            }
+
+            Result result = Syscall.SendSyncRequest(sessionHandle);
+
+            if (result.IsFailure())
+            {
+                response = default;
+
+                return result;
+            }
+
+            return TipcMessage.ParseResponse(out response, Horizon.GetCurrentProcess().CpuMemory.GetWritableRegion(tlsAddress, tlsSize).Memory.Span, 0);
         }
 
         public static Result SendRequest(
@@ -46,10 +77,10 @@ namespace Ryujinx.Horizon.Sdk
             ReadOnlySpan<HipcBufferFlags> bufferFlags,
             ReadOnlySpan<PointerAndSize> buffers)
         {
-            ulong tlsAddress = HorizonStatic.ThreadContext.TlsAddress;
+            ulong tlsAddress = Horizon.CurrentThread.ThreadContext.TlsAddress;
             int tlsSize = Api.TlsMessageBufferSize;
 
-            using (WritableRegion tlsRegion = HorizonStatic.AddressSpace.GetWritableRegion(tlsAddress, tlsSize))
+            using (WritableRegion tlsRegion = Horizon.GetCurrentProcess().CpuMemory.GetWritableRegion(tlsAddress, tlsSize))
             {
                 CmifRequestFormat format = new()
                 {
@@ -73,16 +104,16 @@ namespace Ryujinx.Horizon.Sdk
                 data.CopyTo(request.Data);
             }
 
-            Result result = HorizonStatic.Syscall.SendSyncRequest(sessionHandle);
+            Result result = Syscall.SendSyncRequest(sessionHandle);
 
-            if (result.IsFailure)
+            if (result.IsFailure())
             {
                 response = default;
 
                 return result;
             }
 
-            return CmifMessage.ParseResponse(out response, HorizonStatic.AddressSpace.GetWritableRegion(tlsAddress, tlsSize).Memory.Span, false, 0);
+            return CmifMessage.ParseResponse(out response, Horizon.GetCurrentProcess().CpuMemory.GetWritableRegion(tlsAddress, tlsSize).Memory.Span, false, 0);
         }
 
         private static void FormatProcessBuffer(ref CmifRequestFormat format, HipcBufferFlags flags)

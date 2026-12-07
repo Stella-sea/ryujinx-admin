@@ -348,7 +348,10 @@ namespace Ryujinx.Memory.Tracking
 
             if (shouldThrow)
             {
-                _invalidAccessHandler?.Invoke(address);
+                if (_invalidAccessHandler?.Invoke(address) ?? false)
+                {
+                    return false;
+                }
 
                 // We can't continue - it's impossible to remove protection from the page.
                 // Even if the access handler wants us to continue, we wouldn't be able to.

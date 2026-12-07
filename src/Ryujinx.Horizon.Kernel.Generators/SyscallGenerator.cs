@@ -11,7 +11,7 @@ namespace Ryujinx.Horizon.Kernel.Generators
     [Generator]
     class SyscallGenerator : ISourceGenerator
     {
-        private const string ClassNamespace = "Ryujinx.HLE.HOS.Kernel.SupervisorCall";
+        private const string ClassNamespace = "Ryujinx.Horizon.Kernel.SupervisorCall";
         private const string ClassName = "SyscallDispatch";
         private const string A32Suffix = "32";
         private const string A64Suffix = "64";
@@ -25,13 +25,13 @@ namespace Ryujinx.Horizon.Kernel.Generators
         private const string TypeSystemUInt32 = "System.UInt32";
         private const string TypeSystemUInt64 = "System.UInt64";
 
-        private const string NamespaceKernel = "Ryujinx.HLE.HOS.Kernel";
-        private const string NamespaceHorizonCommon = "Ryujinx.Horizon.Common";
+        private const string NamespaceKernel = "Ryujinx.Horizon.Kernel";
+        private const string NamespaceHorizonResult = "Ryujinx.Horizon.Results";
         private const string TypeSvcAttribute = NamespaceKernel + ".SupervisorCall.SvcAttribute";
         private const string TypePointerSizedAttribute = NamespaceKernel + ".SupervisorCall.PointerSizedAttribute";
         private const string TypeResultName = "Result";
         private const string TypeKernelResultName = "KernelResult";
-        private const string TypeResult = NamespaceHorizonCommon + "." + TypeResultName;
+        private const string TypeResult = NamespaceHorizonResult + "." + TypeResultName;
         private const string TypeExecutionContext = "IExecutionContext";
 
         private static readonly string[] _expectedResults =
@@ -136,7 +136,7 @@ namespace Ryujinx.Horizon.Kernel.Generators
             generator.AppendLine($"using {NamespaceKernel}.Memory;");
             generator.AppendLine($"using {NamespaceKernel}.Process;");
             generator.AppendLine($"using {NamespaceKernel}.Threading;");
-            generator.AppendLine($"using {NamespaceHorizonCommon};");
+            generator.AppendLine($"using {NamespaceHorizonResult};");
             generator.AppendLine("using System;");
             generator.AppendLine();
             generator.EnterScope($"namespace {ClassNamespace}");
@@ -195,7 +195,7 @@ namespace Ryujinx.Horizon.Kernel.Generators
 
         private static void GenerateMethod32(CodeGenerator generator, Compilation compilation, MethodDeclarationSyntax method)
         {
-            generator.EnterScope($"private static void {method.Identifier.Text}{A32Suffix}(Syscall syscall, {TypeExecutionContext} context)");
+            generator.EnterScope($"private static void {method.Identifier.Text}{A32Suffix}({TypeExecutionContext} context)");
 
             string[] args = new string[method.ParameterList.Parameters.Count];
             int index = 0;
@@ -268,12 +268,12 @@ namespace Ryujinx.Horizon.Kernel.Generators
 
             if (method.ReturnType.ToString() != "void")
             {
-                generator.AppendLine($"var {ResultVariableName} = syscall.{method.Identifier.Text}({argsList});");
+                generator.AppendLine($"var {ResultVariableName} = Syscall.{method.Identifier.Text}({argsList});");
                 canonicalReturnTypeName = GetCanonicalTypeName(compilation, method.ReturnType);
 
                 if (canonicalReturnTypeName == TypeResult)
                 {
-                    generator.AppendLine($"context.SetX({returnRegisterIndex++}, (uint){ResultVariableName}.ErrorCode);");
+                    generator.AppendLine($"context.SetX({returnRegisterIndex++}, (uint){ResultVariableName});");
                 }
                 else
                 {
@@ -289,7 +289,7 @@ namespace Ryujinx.Horizon.Kernel.Generators
             }
             else
             {
-                generator.AppendLine($"syscall.{method.Identifier.Text}({argsList});");
+                generator.AppendLine($"Syscall.{method.Identifier.Text}({argsList});");
             }
 
             foreach (OutParameter outParameter in outParameters)
@@ -315,7 +315,7 @@ namespace Ryujinx.Horizon.Kernel.Generators
 
         private static void GenerateMethod64(CodeGenerator generator, Compilation compilation, MethodDeclarationSyntax method)
         {
-            generator.EnterScope($"private static void {method.Identifier.Text}{A64Suffix}(Syscall syscall, {TypeExecutionContext} context)");
+            generator.EnterScope($"private static void {method.Identifier.Text}{A64Suffix}({TypeExecutionContext} context)");
 
             string[] args = new string[method.ParameterList.Parameters.Count];
             int registerIndex = 0;
@@ -358,12 +358,12 @@ namespace Ryujinx.Horizon.Kernel.Generators
 
             if (method.ReturnType.ToString() != "void")
             {
-                generator.AppendLine($"var {ResultVariableName} = syscall.{method.Identifier.Text}({argsList});");
+                generator.AppendLine($"var {ResultVariableName} = Syscall.{method.Identifier.Text}({argsList});");
                 canonicalReturnTypeName = GetCanonicalTypeName(compilation, method.ReturnType);
 
                 if (canonicalReturnTypeName == TypeResult)
                 {
-                    generator.AppendLine($"context.SetX({returnRegisterIndex++}, (ulong){ResultVariableName}.ErrorCode);");
+                    generator.AppendLine($"context.SetX({returnRegisterIndex++}, (ulong){ResultVariableName});");
                 }
                 else
                 {
@@ -374,7 +374,7 @@ namespace Ryujinx.Horizon.Kernel.Generators
             }
             else
             {
-                generator.AppendLine($"syscall.{method.Identifier.Text}({argsList});");
+                generator.AppendLine($"Syscall.{method.Identifier.Text}({argsList});");
             }
 
             foreach (OutParameter outParameter in outParameters)
@@ -402,6 +402,10 @@ namespace Ryujinx.Horizon.Kernel.Generators
             else if (Is64BitInteger(canonicalTypeName))
             {
                 return $"0x{{{value}:X16}}";
+            }
+            else if (canonicalTypeName == TypeResult)
+            {
+                return $"{{{value}.ToPrintableResult()}}";
             }
 
             return $"{{{value}}}";
@@ -465,7 +469,7 @@ namespace Ryujinx.Horizon.Kernel.Generators
 
         private static void GenerateDispatch(CodeGenerator generator, List<SyscallIdAndName> syscalls, string suffix)
         {
-            generator.EnterScope($"public static void Dispatch{suffix}(Syscall syscall, {TypeExecutionContext} context, int id)");
+            generator.EnterScope($"public static void Dispatch{suffix}({TypeExecutionContext} context, int id)");
             generator.EnterScope("switch (id)");
 
             foreach (SyscallIdAndName syscall in syscalls)
@@ -473,7 +477,7 @@ namespace Ryujinx.Horizon.Kernel.Generators
                 generator.AppendLine($"case {syscall.Id}:");
                 generator.IncreaseIndentation();
 
-                generator.AppendLine($"{syscall.Name}{suffix}(syscall, context);");
+                generator.AppendLine($"{syscall.Name}{suffix}(context);");
                 generator.AppendLine("break;");
 
                 generator.DecreaseIndentation();

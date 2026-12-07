@@ -1,17 +1,17 @@
-using Ryujinx.Horizon.Sdk.Account;
+using Ryujinx.Horizon.Sdk.Account.Types;
 
 namespace Ryujinx.Horizon.Sdk.Friends.Detail.Ipc
 {
     sealed class NotificationEventHandler
     {
-        private readonly NotificationService[] _registry;
+        private readonly Services.Friends.Ipc.NotificationService[] _registry;
 
         public NotificationEventHandler()
         {
-            _registry = new NotificationService[0x20];
+            _registry = new Services.Friends.Ipc.NotificationService[0x20];
         }
 
-        public void RegisterNotificationService(NotificationService service)
+        public void RegisterNotificationService(Services.Friends.Ipc.NotificationService service)
         {
             // NOTE: When there's no enough space in the registry array, Nintendo doesn't return any errors.
             for (int i = 0; i < _registry.Length; i++)
@@ -24,7 +24,7 @@ namespace Ryujinx.Horizon.Sdk.Friends.Detail.Ipc
             }
         }
 
-        public void UnregisterNotificationService(NotificationService service)
+        public void UnregisterNotificationService(Services.Friends.Ipc.NotificationService service)
         {
             // NOTE: When there's no enough space in the registry array, Nintendo doesn't return any errors.
             for (int i = 0; i < _registry.Length; i++)

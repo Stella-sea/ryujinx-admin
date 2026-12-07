@@ -1,6 +1,6 @@
-using Ryujinx.Horizon.Common;
-using Ryujinx.Horizon.Sdk.Account;
-using Ryujinx.Horizon.Sdk.Settings;
+using Ryujinx.Horizon.Results;
+using Ryujinx.Horizon.Sdk.Account.Types;
+using Ryujinx.Horizon.Sdk.Settings.Types;
 using Ryujinx.Horizon.Sdk.Sf;
 using System;
 

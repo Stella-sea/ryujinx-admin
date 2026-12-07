@@ -1,4 +1,5 @@
-using Ryujinx.HLE.HOS.Services.Account.Acc;
+using Ryujinx.Horizon.Sdk.Account.Types;
+using Ryujinx.Horizon.Sdk.Am.Types;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -28,7 +29,7 @@ namespace Ryujinx.HLE.HOS.Applets.Browser
             { WebArgTLVType.SystemDataId,                   typeof(ulong) },
             { WebArgTLVType.Whitelist,                      typeof(string) },
             { WebArgTLVType.NewsFlag,                       typeof(bool) },
-            { WebArgTLVType.UserID,                         typeof(UserId) },
+            { WebArgTLVType.UserID,                         typeof(Uid) },
             { WebArgTLVType.ScreenShotEnabled,              typeof(bool) },
             { WebArgTLVType.EcClientCertEnabled,            typeof(bool) },
             { WebArgTLVType.UnknownFlag0x14,                typeof(bool) },
@@ -115,9 +116,9 @@ namespace Ryujinx.HLE.HOS.Applets.Browser
                 {
                     return BitConverter.ToSingle(Value);
                 }
-                else if (valueType == typeof(UserId))
+                else if (valueType == typeof(Uid))
                 {
-                    return new UserId(Value);
+                    return new Uid(Value);
                 }
                 else if (valueType.IsEnum)
                 {

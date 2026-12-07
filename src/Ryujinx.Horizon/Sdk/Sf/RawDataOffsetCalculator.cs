@@ -4,7 +4,7 @@ namespace Ryujinx.Horizon.Sdk.Sf
 {
     static class RawDataOffsetCalculator
     {
-        public static int[] Calculate(CommandArg[] args)
+        public static int[] CalculateCmif(CommandArg[] args)
         {
             int[] offsets = new int[args.Length + 1];
 
@@ -41,6 +41,26 @@ namespace Ryujinx.Horizon.Sdk.Sf
                 }
 
                 offsets[argsCount] = offset;
+            }
+
+            return offsets;
+        }
+        
+        public static int[] CalculateTipc(CommandArg[] args)
+        {
+            int[] offsets = new int[args.Length + 1];
+
+            if (args.Length != 0)
+            {
+                int offset = 0;
+
+                for (int i = 0; i < args.Length; i++)
+                {
+                    offsets[i] = offset;
+                    offset += args[i].ArgSize;
+                }
+
+                offsets[args.Length] = offset;
             }
 
             return offsets;

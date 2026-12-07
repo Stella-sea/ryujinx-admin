@@ -4,7 +4,7 @@ using FluentAvalonia.UI.Navigation;
 using Ryujinx.Ava.UI.Controls;
 using Ryujinx.Ava.UI.Models;
 using Ryujinx.Ava.UI.ViewModels;
-using Ryujinx.HLE.FileSystem;
+using Ryujinx.Horizon.Sdk.Ncm.Impl;
 using SkiaSharp;
 using System.IO;
 using NavigationEventArgs = FluentAvalonia.UI.Navigation.FANavigationEventArgs;
@@ -15,13 +15,6 @@ namespace Ryujinx.Ava.UI.Views.User
     {
         private NavigationDialogHost _parent;
         private TempProfile _profile;
-
-        public UserFirmwareAvatarSelectorView(ContentManager contentManager)
-        {
-            ContentManager = contentManager;
-
-            InitializeComponent();
-        }
 
         public UserFirmwareAvatarSelectorView()
         {
@@ -40,7 +33,6 @@ namespace Ryujinx.Ava.UI.Views.User
                 if (arg.NavigationMode == FANavigationMode.New)
                 {
                     (_parent, _profile) = ((NavigationDialogHost, TempProfile))arg.Parameter;
-                    ContentManager = _parent.ContentManager;
                     if (Program.PreviewerDetached)
                     {
                         ViewModel = new UserFirmwareAvatarSelectorViewModel();
@@ -50,8 +42,6 @@ namespace Ryujinx.Ava.UI.Views.User
                 }
             }
         }
-
-        public ContentManager ContentManager { get; private set; }
 
         private void GoBack(object sender, RoutedEventArgs e)
         {

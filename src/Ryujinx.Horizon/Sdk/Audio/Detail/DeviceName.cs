@@ -12,7 +12,7 @@ namespace Ryujinx.Horizon.Sdk.Audio.Detail
 
         public DeviceName(string name)
         {
-            Name = new();
+            Name = new Array256<byte>();
             Encoding.ASCII.GetBytes(name, Name.AsSpan());
         }
 

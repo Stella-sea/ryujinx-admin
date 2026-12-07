@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using Ryujinx.HLE.HOS.Services.Account.Acc;
+using Ryujinx.Horizon.Sdk.Account;
+using Ryujinx.Horizon.Sdk.Account.Types;
 using System.Collections.ObjectModel;
 
 namespace Ryujinx.Ava.UI.ViewModels
@@ -8,7 +9,7 @@ namespace Ryujinx.Ava.UI.ViewModels
     {
 
         [ObservableProperty]
-        public partial UserId SelectedUserId { get; set; }
+        public partial Uid SelectedUserId { get; set; }
 
         [ObservableProperty]
         public partial ObservableCollection<BaseModel> Profiles { get; set; } = [];

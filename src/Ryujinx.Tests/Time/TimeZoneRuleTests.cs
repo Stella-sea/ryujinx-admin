@@ -1,5 +1,5 @@
 using NUnit.Framework;
-using Ryujinx.HLE.HOS.Services.Time.TimeZone;
+using Ryujinx.Horizon.Sdk.Timesrv.TimeZone.Types;
 using System.Runtime.CompilerServices;
 
 namespace Ryujinx.Tests.Time

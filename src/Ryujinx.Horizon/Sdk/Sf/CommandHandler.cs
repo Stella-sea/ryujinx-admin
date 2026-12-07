@@ -1,4 +1,4 @@
-using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Results;
 using Ryujinx.Horizon.Sdk.Sf.Cmif;
 using System;
 using System.Runtime.CompilerServices;
@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 
 namespace Ryujinx.Horizon.Sdk.Sf
 {
-    class CommandHandler
+    public class CommandHandler
     {
         public delegate Result MethodInvoke(
             ref ServiceDispatchContext context,
@@ -20,10 +20,10 @@ namespace Ryujinx.Horizon.Sdk.Sf
 
         public string MethodName => _invoke.Method.Name;
 
-        public CommandHandler(MethodInvoke invoke, params CommandArg[] args)
+        public CommandHandler(MethodInvoke invoke, bool tipc, params CommandArg[] args)
         {
             _invoke = invoke;
-            _processor = new HipcCommandProcessor(args);
+            _processor = new HipcCommandProcessor(args, tipc);
         }
 
         public Result Invoke(ref Span<CmifOutHeader> outHeader, ref ServiceDispatchContext context, ReadOnlySpan<byte> inRawData)
@@ -40,7 +40,26 @@ namespace Ryujinx.Horizon.Sdk.Sf
             ServerMessageRuntimeMetadata runtimeMetadata = context.Processor.GetRuntimeMetadata();
             Result result = context.Processor.PrepareForProcess(ref context, runtimeMetadata);
 
-            return result.IsFailure ? result : _invoke(ref context, _processor, runtimeMetadata, inRawData, ref outHeader);
+            return result.IsFailure() ? result : _invoke(ref context, _processor, runtimeMetadata, inRawData, ref outHeader);
+        }
+        
+        public Result InvokeTipc(ref ServiceDispatchContext context, ReadOnlySpan<byte> inRawData)
+        {
+            if (context.Processor == null)
+            {
+                context.Processor = _processor;
+            }
+            else
+            {
+                context.Processor.SetImplementationProcessor(_processor);
+            }
+
+            ServerMessageRuntimeMetadata runtimeMetadata = context.Processor.GetTipcRuntimeMetadata();
+            Result result = context.Processor.PrepareForProcess(ref context, runtimeMetadata);
+
+            Span<CmifOutHeader> outHeader = Span<CmifOutHeader>.Empty;
+
+            return result.IsFailure() ? result : _invoke(ref context, _processor, runtimeMetadata, inRawData, ref outHeader);
         }
 
         public static void GetCmifOutHeaderPointer(ref Span<CmifOutHeader> outHeader, ref Span<byte> outRawData)

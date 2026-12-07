@@ -1,11 +1,10 @@
-using Ryujinx.Horizon.Common;
-
 namespace Ryujinx.Horizon.Sdk.OsTypes
 {
-    static class OsResult
+    enum OsResult
     {
-        private const int ModuleId = 3;
+        ModuleId = 3,
+        ErrorCodeShift = 9,
 
-        public static Result OutOfResource => new(ModuleId, 9);
+        OutOfResource = (9 << ErrorCodeShift) | ModuleId
     }
 }

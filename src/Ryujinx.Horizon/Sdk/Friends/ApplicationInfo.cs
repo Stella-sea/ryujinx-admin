@@ -1,4 +1,4 @@
-using Ryujinx.Horizon.Sdk.Ncm;
+using Ryujinx.Horizon.Sdk.Ncm.Types;
 using System.Runtime.InteropServices;
 
 namespace Ryujinx.Horizon.Sdk.Friends

@@ -3,6 +3,7 @@ using OpenTK.Graphics.OpenGL;
 using Ryujinx.Common.Configuration;
 using Ryujinx.Common.Logging;
 using Ryujinx.Graphics.OpenGL;
+using Ryujinx.HLE;
 using Ryujinx.Input.HLE;
 using System;
 using SDL;
@@ -189,7 +190,7 @@ namespace Ryujinx.Headless
             // Try to bind the OpenGL context before calling the gpu disposal.
             _openGLContext.MakeCurrent();
 
-            Device.DisposeGpu();
+            Switch.Current.DisposeGpu();
 
             // Unbind context and destroy everything
             CheckResult(SDL_GL_MakeCurrent(WindowHandle, null));

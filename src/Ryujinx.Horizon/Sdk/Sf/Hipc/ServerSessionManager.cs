@@ -1,14 +1,15 @@
 using Ryujinx.Common.Logging;
-using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Kernel.SupervisorCall;
+using Ryujinx.Horizon.Results;
 using Ryujinx.Horizon.Sdk.OsTypes;
 using Ryujinx.Horizon.Sdk.Sf.Cmif;
-using Ryujinx.Horizon.Sdk.Sm;
+using Ryujinx.Horizon.Sdk.Sm.Types;
 using System;
 using System.Runtime.InteropServices;
 
 namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 {
-    class ServerSessionManager
+    public class ServerSessionManager
     {
         public Result AcceptSession(int portHandle, ServiceObjectHolder obj)
         {
@@ -24,9 +25,9 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
         {
             session = null;
 
-            Result result = HorizonStatic.Syscall.AcceptSession(out int sessionHandle, portHandle);
+            Result result = Syscall.AcceptSession(out int sessionHandle, portHandle);
 
-            if (result.IsFailure)
+            if (result.IsFailure())
             {
                 return result;
             }
@@ -37,7 +38,7 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
             {
                 result = RegisterSessionImpl(out session, sessionHandle, obj);
 
-                if (result.IsFailure)
+                if (result.IsFailure())
                 {
                     return result;
                 }
@@ -48,7 +49,7 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
             {
                 if (!succeeded)
                 {
-                    HorizonStatic.Syscall.CloseHandle(sessionHandle);
+                    Syscall.CloseHandle(sessionHandle);
                 }
             }
 
@@ -69,7 +70,7 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
         {
             Result result = CreateSessionImpl(out session, sessionHandle, obj);
 
-            if (result.IsFailure)
+            if (result.IsFailure())
             {
                 return result;
             }
@@ -93,7 +94,7 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 
             if (session == null)
             {
-                return HipcResult.OutOfSessionMemory;
+                return (Result)HipcResult.OutOfSessionMemory;
             }
 
             return Result.Success;
@@ -145,7 +146,7 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 
             Os.FinalizeMultiWaitHolder(session);
             DestroySession(session);
-            HorizonStatic.Syscall.CloseHandle(sessionHandle).AbortOnFailure();
+            Syscall.CloseHandle(sessionHandle).AbortOnFailure();
         }
 
         private static CommandType GetCmifCommandType(ReadOnlySpan<byte> message)
@@ -155,7 +156,7 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 
         public Result ProcessRequest(ServerSession session, Span<byte> message)
         {
-            if (session.IsClosed || GetCmifCommandType(message) == CommandType.Close)
+            if (session.IsClosed || GetCmifCommandType(message) is CommandType.Close or CommandType.TipcClose)
             {
                 CloseSessionImpl(session);
 
@@ -164,18 +165,18 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 
             Result result = ProcessRequestImpl(session, message, message);
 
-            if (result.IsSuccess)
+            if (result.IsSuccess())
             {
                 RegisterSessionToWaitList(session);
 
                 return Result.Success;
             }
-            else if (SfResult.RequestContextChanged(result))
+            else if (((CmifResult)result).RequestContextChanged())
             {
                 return result;
             }
 
-            Logger.Warning?.Print(LogClass.KernelIpc, $"Request processing returned error {result}");
+            Logger.Warning?.Print(LogClass.KernelIpc, $"Request processing returned error {result.ToPrintableResult()}");
 
             CloseSessionImpl(session);
 
@@ -188,11 +189,16 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 
             using ScopedInlineContextChange _ = new(GetInlineContext(commandType, inMessage));
 
+            if (commandType > CommandType.TipcClose)
+            {
+                return DispatchTipcRequest(session.ServiceObjectHolder, session, (int)commandType - 0x10, inMessage, outMessage);
+            }
+
             return commandType switch
             {
                 CommandType.Request or CommandType.RequestWithContext => DispatchRequest(session.ServiceObjectHolder, session, inMessage, outMessage),
                 CommandType.Control or CommandType.ControlWithContext => DispatchManagerRequest(session, inMessage, outMessage),
-                _ => HipcResult.UnknownCommandType,
+                _ => (Result)HipcResult.UnknownCommandType,
             };
         }
 
@@ -244,7 +250,7 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 
                 Result result = Api.Receive(out ReceiveResult recvResult, session.Handle, message);
 
-                if (result.IsFailure)
+                if (result.IsFailure())
                 {
                     return result;
                 }
@@ -263,7 +269,7 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 
         protected virtual Result DispatchManagerRequest(ServerSession session, Span<byte> inMessage, Span<byte> outMessage)
         {
-            return SfResult.NotSupported;
+            return (Result)CmifResult.NotSupported;
         }
 
         protected virtual Result DispatchRequest(
@@ -280,7 +286,7 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
             }
             catch (ArgumentOutOfRangeException)
             {
-                return HipcResult.InvalidRequestSize;
+                return (Result)HipcResult.InvalidRequestSize;
             }
 
             ServiceDispatchContext dispatchCtx = new()
@@ -301,12 +307,12 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 
             if (inRawSize < 0x10)
             {
-                return HipcResult.InvalidRequestSize;
+                return (Result)HipcResult.InvalidRequestSize;
             }
 
             Result result = objectHolder.ProcessMessage(ref dispatchCtx, inRawData);
 
-            if (result.IsFailure)
+            if (result.IsFailure())
             {
                 return result;
             }
@@ -317,7 +323,58 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 
             for (int i = 0; i < handlesToClose.Count; i++)
             {
-                HorizonStatic.Syscall.CloseHandle(handlesToClose[i]).AbortOnFailure();
+                Syscall.CloseHandle(handlesToClose[i]).AbortOnFailure();
+            }
+
+            return result;
+        }
+        
+        protected virtual Result DispatchTipcRequest(
+            ServiceObjectHolder objectHolder,
+            ServerSession session,
+            int commandId,
+            Span<byte> inMessage,
+            Span<byte> outMessage)
+        {
+            HipcMessage request;
+
+            try
+            {
+                request = new HipcMessage(inMessage);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return (Result)HipcResult.InvalidRequestSize;
+            }
+
+            ServiceDispatchContext dispatchCtx = new()
+            {
+                ServiceObject = objectHolder.ServiceObject,
+                Manager = this,
+                Session = session,
+                HandlesToClose = new HandlesToClose(),
+                PointerBuffer = session.PointerBuffer,
+                InMessageBuffer = inMessage,
+                OutMessageBuffer = outMessage,
+                Request = request,
+            };
+
+            ReadOnlySpan<byte> inRawData = MemoryMarshal.Cast<uint, byte>(dispatchCtx.Request.Data.DataWords);
+
+            Result result = objectHolder.ProcessTipcMessage(ref dispatchCtx, commandId, inRawData);
+
+            if (result.IsFailure())
+            {
+                return result;
+            }
+
+            result = Api.Reply(session.SessionHandle, outMessage);
+
+            ref HandlesToClose handlesToClose = ref dispatchCtx.HandlesToClose;
+
+            for (int i = 0; i < handlesToClose.Count; i++)
+            {
+                Syscall.CloseHandle(handlesToClose[i]).AbortOnFailure();
             }
 
             return result;

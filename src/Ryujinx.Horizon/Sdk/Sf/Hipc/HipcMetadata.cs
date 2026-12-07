@@ -1,6 +1,6 @@
 namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 {
-    struct HipcMetadata
+    public struct HipcMetadata
     {
         public int Type;
         public int SendStaticsCount;

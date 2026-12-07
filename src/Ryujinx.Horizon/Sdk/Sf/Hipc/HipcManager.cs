@@ -1,4 +1,4 @@
-using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Results;
 using Ryujinx.Horizon.Sdk.Sf.Cmif;
 using System;
 
@@ -23,7 +23,7 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
             DomainServiceObject domain = _manager.Domain.AllocateDomainServiceObject();
             if (domain == null)
             {
-                return HipcResult.OutOfDomains;
+                return (Result)HipcResult.OutOfDomains;
             }
 
             bool succeeded = false;
@@ -34,7 +34,7 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 
                 Result result = domain.ReserveIds(objectIds);
 
-                if (result.IsFailure)
+                if (result.IsFailure())
                 {
                     return result;
                 }
@@ -63,13 +63,13 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 
             if (_session.ServiceObjectHolder.ServiceObject is not DomainServiceObject domain)
             {
-                return HipcResult.TargetNotDomain;
+                return (Result)HipcResult.TargetNotDomain;
             }
 
             ServiceObjectHolder obj = domain.GetObject(objectId);
             if (obj == null)
             {
-                return HipcResult.DomainObjectNotFound;
+                return (Result)HipcResult.DomainObjectNotFound;
             }
 
             Api.CreateSession(out int serverHandle, out clientHandle).AbortOnFailure();
@@ -103,7 +103,7 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
             ServiceObjectHolder clone = _session.ServiceObjectHolder.Clone();
             if (clone == null)
             {
-                return HipcResult.DomainObjectNotFound;
+                return (Result)HipcResult.DomainObjectNotFound;
             }
 
             Api.CreateSession(out int serverHandle, out clientHandle).AbortOnFailure();

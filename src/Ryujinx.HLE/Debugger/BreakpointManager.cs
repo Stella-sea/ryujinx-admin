@@ -148,7 +148,7 @@ namespace Ryujinx.HLE.Debugger
         {
             try
             {
-                _debugger.DebugProcess.CpuMemory.Read(address, data);
+                _debugger.GetDebugProcess().CpuMemory.Read(address, data);
                 return true;
             }
             catch (InvalidMemoryRegionException)
@@ -161,8 +161,8 @@ namespace Ryujinx.HLE.Debugger
         {
             try
             {
-                _debugger.DebugProcess.CpuMemory.Write(address, data);
-                _debugger.DebugProcess.InvalidateCacheRegion(address, (ulong)data.Length);
+                _debugger.GetDebugProcess().CpuMemory.Write(address, data);
+                _debugger.GetDebugProcess().InvalidateCacheRegion(address, (ulong)data.Length);
                 return true;
             }
             catch (InvalidMemoryRegionException)

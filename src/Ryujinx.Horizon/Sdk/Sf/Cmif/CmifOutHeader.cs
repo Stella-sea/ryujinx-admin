@@ -1,8 +1,8 @@
-using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Results;
 
 namespace Ryujinx.Horizon.Sdk.Sf.Cmif
 {
-    struct CmifOutHeader
+    public struct CmifOutHeader
     {
 #pragma warning disable CS0649 // Field is never assigned to
         public uint Magic;

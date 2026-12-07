@@ -1,5 +1,7 @@
-using Ryujinx.Horizon.Common;
-using Ryujinx.Horizon.Sdk.Sm;
+using Ryujinx.Horizon.Kernel.SupervisorCall;
+using Ryujinx.Horizon.Results;
+using Ryujinx.Horizon.Sdk.Sm.Types;
+using Ryujinx.Horizon.Services;
 using System;
 
 namespace Ryujinx.Horizon.Sdk.Lbl
@@ -12,10 +14,7 @@ namespace Ryujinx.Horizon.Sdk.Lbl
 
         public LblApi()
         {
-            using SmApi smApi = new();
-
-            smApi.Initialize();
-            smApi.GetServiceHandle(out _sessionHandle, ServiceName.Encode(LblName)).AbortOnFailure();
+            ServiceBase.CurrentService.Sm.GetServiceHandle(out _sessionHandle, ServiceName.Encode(LblName)).AbortOnFailure();
         }
 
         public Result EnableVrMode()
@@ -32,7 +31,7 @@ namespace Ryujinx.Horizon.Sdk.Lbl
         {
             if (_sessionHandle != 0)
             {
-                HorizonStatic.Syscall.CloseHandle(_sessionHandle);
+                Syscall.CloseHandle(_sessionHandle);
 
                 _sessionHandle = 0;
             }

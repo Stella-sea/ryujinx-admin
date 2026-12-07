@@ -25,9 +25,16 @@ using Ryujinx.Common.Helper;
 using Ryujinx.Common.Logging;
 using Ryujinx.Common.UI;
 using Ryujinx.Graphics.Gpu;
-using Ryujinx.HLE.FileSystem;
+using Ryujinx.HLE;
 using Ryujinx.HLE.HOS;
-using Ryujinx.HLE.HOS.Services.Account.Acc;
+using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Sdk.Account.Impl;
+using Ryujinx.Horizon.Sdk.Am;
+using Ryujinx.Horizon.Sdk.Fssrv.Impl;
+using Ryujinx.Horizon.Sdk.Ncm.Impl;
+using Ryujinx.Horizon.Services.Account;
+using Ryujinx.Horizon.Services.AppletManager;
+using Ryujinx.Horizon.Services.Ncm;
 using Ryujinx.Input.HLE;
 using Ryujinx.Input.SDL3;
 using Ryujinx.Input;
@@ -51,8 +58,7 @@ namespace Ryujinx.Ava.UI.Windows
         private bool _applicationsLoadedOnce;
         private double _windowStartupWidthDelta;
         private double _windowStartupHeightDelta;
-
-        private UserChannelPersistence _userChannelPersistence;
+        
         private static bool _deferLoad;
         private static string _launchPath;
         private static string _launchApplicationId;
@@ -60,10 +66,6 @@ namespace Ryujinx.Ava.UI.Windows
         private IDisposable _appLibraryAppsSubscription;
 
         public VirtualFileSystem VirtualFileSystem { get; private set; }
-        public ContentManager ContentManager { get; private set; }
-        public AccountManager AccountManager { get; private set; }
-
-        public LibHacHorizonManager LibHacHorizonManager { get; private set; }
 
         public InputManager InputManager { get; private set; }
 
@@ -261,15 +263,11 @@ namespace Ryujinx.Ava.UI.Windows
 
         private void Initialize()
         {
-            _userChannelPersistence = new UserChannelPersistence();
-            VirtualFileSystem = VirtualFileSystem.CreateInstance();
-            LibHacHorizonManager = new LibHacHorizonManager();
-            ContentManager = new ContentManager(VirtualFileSystem);
+            AmService.UserChannelPersistence = new UserChannelPersistence();
+            VirtualFileSystem = VirtualFileSystem.CreateInstance(new ModLoader());
+            LibHacHorizonManager.Initialize(VirtualFileSystem);
 
-            LibHacHorizonManager.InitializeFsServer(VirtualFileSystem);
-            LibHacHorizonManager.InitializeArpServer();
-            LibHacHorizonManager.InitializeBcatServer();
-            LibHacHorizonManager.InitializeSystemClients();
+            NcmService.InitContentManager(VirtualFileSystem);
 
             ApplicationLibrary = new ApplicationLibrary(VirtualFileSystem, ConfigurationState.Instance.System.IntegrityCheckLevel)
             {
@@ -282,12 +280,12 @@ namespace Ryujinx.Ava.UI.Windows
             // Every single save data's extra data will be checked and fixed if needed each time the emulator is opened.
             // Consider removing this at some point in the future when we don't need to worry about old saves.
             VirtualFileSystem.FixExtraData(LibHacHorizonManager.RyujinxClient);
-
-            AccountManager = new AccountManager(LibHacHorizonManager.RyujinxClient, CommandLineState.Profile);
+            
+            AccountService.AccountManager = new AccountManager(LibHacHorizonManager.RyujinxClient, CommandLineState.Profile);
 
             VirtualFileSystem.ReloadKeySet();
 
-            ApplicationHelper.Initialize(VirtualFileSystem, AccountManager, LibHacHorizonManager.RyujinxClient);
+            ApplicationHelper.Initialize(VirtualFileSystem, LibHacHorizonManager.RyujinxClient);
         }
 
         [SupportedOSPlatform("linux")]
@@ -508,14 +506,10 @@ namespace Ryujinx.Ava.UI.Windows
             } */
 
             ViewModel.Initialize(
-                ContentManager,
                 StorageProvider,
                 ApplicationLibrary,
                 VirtualFileSystem,
-                AccountManager,
                 InputManager,
-                _userChannelPersistence,
-                LibHacHorizonManager,
                 UiHandler,
                 ShowLoading,
                 SwitchToGameControl,
@@ -590,15 +584,15 @@ namespace Ryujinx.Ava.UI.Windows
             {
                 if (!volumeSplitButton.IsChecked)
                 {
-                    ViewModel.AppHost.Device.SetVolume(ViewModel.VolumeBeforeMute);
+                    Switch.Current.SetVolume(ViewModel.VolumeBeforeMute);
                 }
                 else
                 {
-                    ViewModel.VolumeBeforeMute = ViewModel.AppHost.Device.GetVolume();
-                    ViewModel.AppHost.Device.SetVolume(0);
+                    ViewModel.VolumeBeforeMute = Switch.Current.GetVolume();
+                    Switch.Current.SetVolume(0);
                 }
 
-                ViewModel.Volume = ViewModel.AppHost.Device.GetVolume();
+                ViewModel.Volume = Switch.Current.GetVolume();
             }
         }
 
@@ -793,23 +787,23 @@ namespace Ryujinx.Ava.UI.Windows
                     }
                 case FocusLostType.MuteAudio:
                     {
-                        if (!ViewModel.AppHost.Device.IsAudioMuted())
+                        if (!Switch.Current.IsAudioMuted())
                         {
                             _focusLoss = default;
                             return;
                         }
 
-                        ViewModel.AppHost.Device.SetVolume(ViewModel.VolumeBeforeMute);
+                        Switch.Current.SetVolume(ViewModel.VolumeBeforeMute);
 
                         _focusLoss = default;
                         break;
                     }
                 case FocusLostType.BlockInputAndMuteAudio:
                     {
-                        if (!ViewModel.AppHost.Device.IsAudioMuted())
+                        if (!Switch.Current.IsAudioMuted())
                             goto case FocusLostType.BlockInput;
 
-                        ViewModel.AppHost.Device.SetVolume(ViewModel.VolumeBeforeMute);
+                        Switch.Current.SetVolume(ViewModel.VolumeBeforeMute);
                         ViewModel.AppHost.NpadManager.UnblockInputUpdates();
 
                         _focusLoss = default;
@@ -817,7 +811,7 @@ namespace Ryujinx.Ava.UI.Windows
                     }
                 case FocusLostType.PauseEmulation:
                     {
-                        if (!ViewModel.AppHost.Device.System.IsPaused)
+                        if (!Switch.Current.IsPaused)
                         {
                             _focusLoss = default;
                             return;
@@ -854,32 +848,32 @@ namespace Ryujinx.Ava.UI.Windows
                     }
                 case FocusLostType.MuteAudio:
                     {
-                        if (ViewModel.AppHost.Device.GetVolume() is 0)
+                        if (Switch.Current.GetVolume() is 0)
                             return;
 
-                        ViewModel.VolumeBeforeMute = ViewModel.AppHost.Device.GetVolume();
-                        ViewModel.AppHost.Device.SetVolume(0);
-                        _focusLoss = (FocusLostType.MuteAudio, ViewModel.AppHost.Device.GetVolume() is 0f);
+                        ViewModel.VolumeBeforeMute = Switch.Current.GetVolume();
+                        Switch.Current.SetVolume(0);
+                        _focusLoss = (FocusLostType.MuteAudio, Switch.Current.GetVolume() is 0f);
                         break;
                     }
                 case FocusLostType.BlockInputAndMuteAudio:
                     {
-                        if (ViewModel.AppHost.Device.GetVolume() is 0)
+                        if (Switch.Current.GetVolume() is 0)
                             goto case FocusLostType.BlockInput;
 
-                        ViewModel.VolumeBeforeMute = ViewModel.AppHost.Device.GetVolume();
-                        ViewModel.AppHost.Device.SetVolume(0);
+                        ViewModel.VolumeBeforeMute = Switch.Current.GetVolume();
+                        Switch.Current.SetVolume(0);
                         ViewModel.AppHost.NpadManager.BlockInputUpdates();
-                        _focusLoss = (FocusLostType.BlockInputAndMuteAudio, ViewModel.AppHost.Device.GetVolume() is 0f && ViewModel.AppHost.NpadManager.InputUpdatesBlocked);
+                        _focusLoss = (FocusLostType.BlockInputAndMuteAudio, Switch.Current.GetVolume() is 0f && ViewModel.AppHost.NpadManager.InputUpdatesBlocked);
                         break;
                     }
                 case FocusLostType.PauseEmulation:
                     {
-                        if (ViewModel.AppHost.Device.System.IsPaused)
+                        if (Switch.Current.IsPaused)
                             return;
 
                         ViewModel.AppHost.Pause();
-                        _focusLoss = (FocusLostType.PauseEmulation, ViewModel.AppHost.Device.System.IsPaused);
+                        _focusLoss = (FocusLostType.PauseEmulation, Switch.Current.IsPaused);
                         break;
                     }
             }

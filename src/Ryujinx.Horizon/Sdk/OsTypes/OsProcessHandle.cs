@@ -1,4 +1,5 @@
-using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Kernel.SupervisorCall;
+using Ryujinx.Horizon.Results;
 
 namespace Ryujinx.Horizon.Sdk.OsTypes
 {
@@ -27,7 +28,7 @@ namespace Ryujinx.Horizon.Sdk.OsTypes
 
         private static Result TryGetProcessId(int handle, out ulong pid)
         {
-            return HorizonStatic.Syscall.GetProcessId(out pid, handle);
+            return Syscall.GetProcessId(out pid, handle);
         }
     }
 }

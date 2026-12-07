@@ -9,7 +9,8 @@ using Ryujinx.Ava.UI.Controls;
 using Ryujinx.Ava.UI.Models;
 using Ryujinx.Ava.UI.ViewModels;
 using Ryujinx.Ava.Utilities;
-using Ryujinx.HLE.FileSystem;
+using Ryujinx.Horizon.Sdk.Ncm.Impl;
+using Ryujinx.Horizon.Services.Ncm;
 using SkiaSharp;
 using System.Collections.Generic;
 using System.IO;
@@ -19,7 +20,6 @@ namespace Ryujinx.Ava.UI.Views.User
 {
     public partial class UserProfileImageSelectorView : RyujinxControl<UserProfileImageSelectorViewModel>
     {
-        private ContentManager _contentManager;
         private NavigationDialogHost _parent;
         private TempProfile _profile;
 
@@ -40,14 +40,13 @@ namespace Ryujinx.Ava.UI.Views.User
                 {
                     case FANavigationMode.New:
                         (_parent, _profile) = ((NavigationDialogHost, TempProfile))arg.Parameter;
-                        _contentManager = _parent.ContentManager;
 
                         ((FAContentDialog)_parent.Parent)?.Title = $"{LocaleManager.Instance[LocaleKeys.UserProfileWindowTitle]} - {LocaleManager.Instance[LocaleKeys.ProfileImageSelectionHeader]}";
 
                         if (Program.PreviewerDetached)
                         {
                             DataContext = ViewModel = new UserProfileImageSelectorViewModel();
-                            ViewModel.FirmwareFound = _contentManager.GetCurrentFirmwareVersion() != null;
+                            ViewModel.FirmwareFound = NcmService.ContentManager.GetCurrentFirmwareVersion() != null;
                         }
 
                         break;

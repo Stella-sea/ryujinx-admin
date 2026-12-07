@@ -1,0 +1,48 @@
+﻿using Ryujinx.Horizon.Sdk.Sf.Hipc;
+using Ryujinx.Horizon.Sdk.Sm.Types;
+using Ryujinx.Horizon.Services.Fatal.Ipc;
+
+namespace Ryujinx.Horizon.Services.Fatal
+{
+    public sealed class FatalIpcServer : IpcServer
+    {
+        private const int FatalMaxSessionsCount = 4;
+        private const int TotalMaxSessionsCount = FatalMaxSessionsCount * 2;
+        
+        private const int PointerBufferSize = 0;
+        private const int MaxDomains = 5;
+        private const int MaxDomainObjects = 0;
+        private const int MaxPortsCount = 2;
+        
+        private static readonly ManagerOptions _options = new(PointerBufferSize, MaxDomains, MaxDomainObjects, false);
+        
+        private ServerManager _serverManager;
+        
+        protected override void Initialize()
+        {
+            Horizon.CurrentThread.HostThread.Name = "{Fatal FatalServer}";
+
+            _serverManager = new ServerManager(Allocator, Sm, MaxPortsCount, _options, TotalMaxSessionsCount);
+
+#pragma warning disable IDE0055 // Disable formatting
+            _serverManager.RegisterObjectForServer(new Service(),        ServiceName.Encode("fatal:u"), FatalMaxSessionsCount);
+            _serverManager.RegisterObjectForServer(new PrivateService(), ServiceName.Encode("fatal:p"), FatalMaxSessionsCount);
+#pragma warning restore IDE0055
+        }
+
+        protected override void ServiceRequests()
+        {
+            _serverManager.ServiceRequests();
+        }
+        
+        public override void Stop()
+        {
+            _serverManager.RequestStopProcessing();
+        }
+
+        protected override void Close()
+        {
+            _serverManager.Dispose();
+        }
+    }
+}

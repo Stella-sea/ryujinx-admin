@@ -14,6 +14,7 @@ using Ryujinx.Graphics.GAL;
 using Ryujinx.Graphics.OpenGL;
 using Ryujinx.Graphics.Vulkan;
 using Ryujinx.HLE;
+using Ryujinx.Horizon.Common;
 using Ryujinx.Input;
 using Ryujinx.Input.SDL3;
 using Silk.NET.Vulkan;
@@ -213,46 +214,43 @@ namespace Ryujinx.Headless
             return new OpenGLRenderer();
         }
 
-        private static Switch InitializeEmulationContext(WindowBase window, IRenderer renderer, Options options) =>
-            new(
-                new HleConfiguration(
-                        options.DramSize,
-                        options.SystemLanguage,
-                        options.SystemRegion,
-                        options.VSyncMode,
-                        !options.DisableDockedMode,
-                        !options.DisablePTC,
-                        ITickSource.RealityTickScalar,
-                        options.EnableInternetAccess,
-                        !options.DisableFsIntegrityChecks ? IntegrityCheckLevel.ErrorOnInvalid : IntegrityCheckLevel.None,
-                        options.FsGlobalAccessLogMode,
-                        options.SystemTimeOffset,
-                        options.SystemTimeZone,
-                        options.MemoryManagerMode,
-                        options.IgnoreMissingServices,
-                        options.AspectRatio,
-                        options.AudioVolume,
-                        options.UseHypervisor ?? true,
-                        options.MultiplayerLanInterfaceId,
-                        Common.Configuration.Multiplayer.MultiplayerMode.Disabled,
-                        false,
-                        string.Empty,
-                        string.Empty,
-                        options.EnableGdbStub,
-                        options.GdbStubPort,
-                        options.DebuggerSuspendOnStart,
-                        options.CustomVSyncInterval
-                    )
-                    .Configure(
-                        _virtualFileSystem,
-                        _libHacHorizonManager,
-                        _contentManager,
-                        _accountManager,
-                        _userChannelPersistence,
-                        renderer.TryMakeThreaded(options.BackendThreading),
-                        new SDL3HardwareDeviceDriver(),
-                        window
-                    )
+        private static void InitializeEmulationContext(WindowBase window, IRenderer renderer, Options options)
+        {
+            new Switch(
+                new DeviceConfig(
+                    options.DramSize,
+                    options.MemoryManagerMode,
+                    !options.DisablePTC,
+                    options.EnableGdbStub,
+                    options.GdbStubPort,
+                    options.UseHypervisor ?? true,
+                    !options.DisableFsIntegrityChecks ? IntegrityCheckLevel.ErrorOnInvalid : IntegrityCheckLevel.None,
+                    options.EnableInternetAccess,
+                    Common.Configuration.Multiplayer.MultiplayerMode.Disabled,
+                    string.Empty,
+                    options.SystemTimeZone,
+                    options.SystemTimeOffset,
+                    options.SystemLanguage,
+                    options.SystemRegion,
+                    !options.DisableDockedMode,
+                    options.FsGlobalAccessLogMode,
+                    new DirtyHacks(Array.Empty<ulong>())),
+                new HorizonConfig(
+                    options.IgnoreMissingServices,
+                    options.DebuggerSuspendOnStart,
+                    options.MultiplayerLanInterfaceId,
+                    string.Empty,
+                    false,
+                    options.AspectRatio,
+                    options.VSyncMode,
+                    options.CustomVSyncInterval,
+                    TickSource.RealityTickScalar,
+                    options.AudioVolume),
+                _virtualFileSystem,
+                renderer.TryMakeThreaded(options.BackendThreading),
+                window,
+                new SDL3HardwareDeviceDriver()
             );
+        }
     }
 }

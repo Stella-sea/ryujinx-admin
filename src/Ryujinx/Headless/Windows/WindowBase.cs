@@ -9,8 +9,6 @@ using Ryujinx.Graphics.GAL;
 using Ryujinx.Graphics.GAL.Multithreading;
 using Ryujinx.Graphics.OpenGL;
 using Ryujinx.HLE.HOS.Applets;
-using Ryujinx.HLE.HOS.Services.Account.Acc;
-using Ryujinx.HLE.HOS.Services.Am.AppletOE.ApplicationProxyService.ApplicationProxy.Types;
 using Ryujinx.HLE.Loaders.Processes;
 using Ryujinx.HLE.UI;
 using Ryujinx.Input;
@@ -28,8 +26,15 @@ using static SDL.SDL3;
 using AntiAliasing = Ryujinx.Common.Configuration.AntiAliasing;
 using ScalingFilter = Ryujinx.Common.Configuration.ScalingFilter;
 using Switch = Ryujinx.HLE.Switch;
-using UserProfile = Ryujinx.HLE.HOS.Services.Account.Acc.UserProfile;
+using UserProfile = Ryujinx.Horizon.Sdk.Account.Types.UserProfile;
 using LibHac.Util;
+using Ryujinx.HLE.HOS.Applets.Controller;
+using Ryujinx.HLE.HOS.Applets.SoftwareKeyboard;
+using Ryujinx.Horizon;
+using Ryujinx.Horizon.Sdk.Account.Impl;
+using Ryujinx.Horizon.Sdk.Am.Types;
+using Ryujinx.Horizon.Services.AppletManager;
+using Ryujinx.Horizon.Services.Hid;
 
 namespace Ryujinx.Headless
 {
@@ -50,7 +55,6 @@ namespace Ryujinx.Headless
 
         public NpadManager NpadManager { get; }
         public TouchScreenManager TouchScreenManager { get; }
-        public Switch Device { get; private set; }
         public IRenderer Renderer { get; private set; }
 
         protected SDL_Window* WindowHandle { get; set; }
@@ -116,11 +120,9 @@ namespace Ryujinx.Headless
             SDL3Driver.Instance.Initialize();
         }
 
-        public void Initialize(Switch device, List<InputConfig> inputConfigs, bool enableKeyboard, bool enableMouse)
+        public void Initialize(List<InputConfig> inputConfigs, bool enableKeyboard, bool enableMouse)
         {
-            Device = device;
-
-            IRenderer renderer = Device.Gpu.Renderer;
+            IRenderer renderer = Switch.Current.Gpu.Renderer;
 
             if (renderer is ThreadedRenderer tr)
             {
@@ -129,8 +131,7 @@ namespace Ryujinx.Headless
 
             Renderer = renderer;
 
-            NpadManager.Initialize(device, inputConfigs, enableKeyboard, enableMouse);
-            TouchScreenManager.Initialize(device);
+            NpadManager.Initialize(inputConfigs, enableKeyboard, enableMouse);
         }
 
         private void SetWindowIcon()
@@ -163,9 +164,9 @@ namespace Ryujinx.Headless
 
         private void InitializeWindow()
         {
-            ProcessResult activeProcess = Device.Processes.ActiveApplication;
+            ProcessResult activeProcess = Switch.Current.Processes.ActiveApplication;
             ApplicationControlProperty nacp = activeProcess.ApplicationControlProperties;
-            int desiredLanguage = (int)Device.System.State.DesiredTitleLanguage;
+            int desiredLanguage = (int)Switch.Current.System.State.DesiredTitleLanguage;
 
             string titleNameSection = string.IsNullOrWhiteSpace(nacp.Title[desiredLanguage].NameString.ToString()) ? string.Empty : $" - {nacp.Title[desiredLanguage].NameString.ToString()}";
             string titleVersionSection = string.IsNullOrWhiteSpace(nacp.DisplayVersionString.ToString()) ? string.Empty : $" v{nacp.DisplayVersionString.ToString()}";
@@ -276,7 +277,7 @@ namespace Ryujinx.Headless
         {
             InitializeWindowRenderer();
 
-            Device.Gpu.Renderer.Initialize(GlLogLevel);
+            Switch.Current.Gpu.Renderer.Initialize(GlLogLevel);
 
             InitializeRenderer();
 
@@ -286,10 +287,10 @@ namespace Ryujinx.Headless
 
             _gpuDriverName = GetGpuDriverName();
 
-            Device.Gpu.Renderer.RunLoop(() =>
+            Switch.Current.Gpu.Renderer.RunLoop(() =>
             {
-                Device.Gpu.SetGpuThread();
-                Device.Gpu.InitializeShaderCache(_gpuCancellationTokenSource.Token);
+                Switch.Current.Gpu.SetGpuThread();
+                Switch.Current.Gpu.InitializeShaderCache(_gpuCancellationTokenSource.Token);
 
                 while (_isActive)
                 {
@@ -302,16 +303,16 @@ namespace Ryujinx.Headless
 
                     _chrono.Restart();
 
-                    if (Device.WaitFifo())
+                    if (Switch.Current.WaitFifo())
                     {
-                        Device.Statistics.RecordFifoStart();
-                        Device.ProcessFrame();
-                        Device.Statistics.RecordFifoEnd();
+                        Switch.Current.Statistics.RecordFifoStart();
+                        Switch.Current.ProcessFrame();
+                        Switch.Current.Statistics.RecordFifoEnd();
                     }
 
-                    while (Device.ConsumeFrameAvailable())
+                    while (Switch.Current.ConsumeFrameAvailable())
                     {
-                        Device.PresentFrame(SwapBuffers);
+                        Switch.Current.PresentFrame(SwapBuffers);
                     }
 
                     if (_ticks >= _ticksPerFrame)
@@ -321,7 +322,7 @@ namespace Ryujinx.Headless
                 }
 
                 // Make sure all commands in the run loop are fully executed before leaving the loop.
-                if (Device.Gpu.Renderer is ThreadedRenderer threaded)
+                if (Switch.Current.Gpu.Renderer is ThreadedRenderer threaded)
                 {
                     threaded.FlushThreadedCommands();
                 }
@@ -423,7 +424,7 @@ namespace Ryujinx.Headless
                 TouchScreenManager.Update(false);
             }
 
-            Device.Hid.DebugPad.Update();
+            HidService.HidImpl.DebugPad.Update();
 
             // TODO: Replace this with MouseDriver.CheckIdle() when mouse motion events are received on every supported platform.
             MouseDriver.UpdatePosition();
@@ -514,9 +515,9 @@ namespace Ryujinx.Headless
             return new HeadlessDynamicTextInputHandler();
         }
 
-        public void ExecuteProgram(Switch device, ProgramSpecifyKind kind, ulong value)
+        public void ExecuteProgram(ProgramSpecifyKind kind, ulong value)
         {
-            device.Configuration.UserChannelPersistence.ExecuteProgram(kind, value);
+            AmService.UserChannelPersistence.ExecuteProgram(kind, value);
 
             Exit();
         }

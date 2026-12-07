@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Ryujinx.Ava.UI.ViewModels;
-using Ryujinx.HLE.HOS.Services.Account.Acc;
+using Ryujinx.Horizon.Sdk.Account;
+using Ryujinx.Horizon.Sdk.Account.Types;
 using System;
 
 namespace Ryujinx.Ava.UI.Models
@@ -15,7 +16,7 @@ namespace Ryujinx.Ava.UI.Models
 
         public static uint MaxProfileNameLength => 0x20;
 
-        public UserId UserId
+        public Uid UserId
         {
             get;
             set

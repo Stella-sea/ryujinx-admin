@@ -6,7 +6,9 @@ using Ryujinx.Common.Configuration.Hid.Controller.Motion;
 using Ryujinx.Common.Configuration.Hid.Keyboard;
 using Ryujinx.Common.Logging;
 using Ryujinx.Common.Utilities;
-using Ryujinx.HLE.HOS.Services.Hid;
+using Ryujinx.Horizon.Sdk.Hid.Types;
+using Ryujinx.Horizon.Sdk.Hid.Types.Npad;
+using Ryujinx.Horizon.Sdk.Hid.Types.Vibration;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -480,16 +482,16 @@ namespace Ryujinx.Input.HLE
                 (float leftAxisX, float leftAxisY) = State.GetStick(StickInputId.Left);
                 (float rightAxisX, float rightAxisY) = State.GetStick(StickInputId.Right);
 
-                state.LStick = new JoystickPosition
+                state.LStick = new AnalogStickState
                 {
-                    Dx = ClampAxis(leftAxisX),
-                    Dy = ClampAxis(leftAxisY),
+                    X = ClampAxis(leftAxisX),
+                    Y = ClampAxis(leftAxisY),
                 };
 
-                state.RStick = new JoystickPosition
+                state.RStick = new AnalogStickState
                 {
-                    Dx = ClampAxis(rightAxisX),
-                    Dy = ClampAxis(rightAxisY),
+                    X = ClampAxis(rightAxisX),
+                    Y = ClampAxis(rightAxisY),
                 };
             }
             else if (_activeConfig is StandardControllerInputConfig controllerConfig)
@@ -505,19 +507,19 @@ namespace Ryujinx.Input.HLE
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static JoystickPosition ApplyDeadzone(float x, float y, float deadzone)
+        private static AnalogStickState ApplyDeadzone(float x, float y, float deadzone)
         {
             float magnitudeClamped = Math.Min(MathF.Sqrt(x * x + y * y), 1f);
 
             if (magnitudeClamped <= deadzone)
             {
-                return new JoystickPosition { Dx = 0, Dy = 0 };
+                return new AnalogStickState { X = 0, Y = 0 };
             }
 
-            return new JoystickPosition
+            return new AnalogStickState
             {
-                Dx = ClampAxis((x / magnitudeClamped) * ((magnitudeClamped - deadzone) / (1 - deadzone))),
-                Dy = ClampAxis((y / magnitudeClamped) * ((magnitudeClamped - deadzone) / (1 - deadzone))),
+                X = ClampAxis((x / magnitudeClamped) * ((magnitudeClamped - deadzone) / (1 - deadzone))),
+                Y = ClampAxis((y / magnitudeClamped) * ((magnitudeClamped - deadzone) / (1 - deadzone))),
             };
         }
 
@@ -533,19 +535,19 @@ namespace Ryujinx.Input.HLE
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static JoystickPosition ClampToCircle(JoystickPosition position, float range)
+        private static AnalogStickState ClampToCircle(AnalogStickState position, float range)
         {
-            Vector2 point = new Vector2(position.Dx, position.Dy) * range;
+            Vector2 point = new Vector2(position.X, position.Y) * range;
 
             if (point.Length() > short.MaxValue)
             {
                 point = point / point.Length() * short.MaxValue;
             }
 
-            return new JoystickPosition
+            return new AnalogStickState
             {
-                Dx = (int)point.X,
-                Dy = (int)point.Y,
+                X = (int)point.X,
+                Y = (int)point.Y,
             };
         }
 

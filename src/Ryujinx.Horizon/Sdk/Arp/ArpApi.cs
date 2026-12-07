@@ -1,35 +1,29 @@
 using Ryujinx.Common.Memory;
 using Ryujinx.Horizon.Common;
-using Ryujinx.Horizon.Sdk.Ns;
+using Ryujinx.Horizon.Kernel.SupervisorCall;
+using Ryujinx.Horizon.Results;
+using Ryujinx.Horizon.Sdk.Arp.Types;
+using Ryujinx.Horizon.Sdk.Ns.Types;
 using Ryujinx.Horizon.Sdk.Sf.Cmif;
 using Ryujinx.Horizon.Sdk.Sf.Hipc;
-using Ryujinx.Horizon.Sdk.Sm;
+using Ryujinx.Horizon.Sdk.Sm.Types;
+using Ryujinx.Horizon.Services;
 using System;
 using System.Runtime.CompilerServices;
 
 namespace Ryujinx.Horizon.Sdk.Arp
 {
-    class ArpApi : IDisposable
+    public class ArpApi : IDisposable
     {
         private const string ArpRName = "arp:r";
 
         private readonly HeapAllocator _allocator;
         private int _sessionHandle;
 
-        public ArpApi(HeapAllocator allocator)
+        public ArpApi()
         {
-            _allocator = allocator;
-        }
-
-        private void InitializeArpRService()
-        {
-            if (_sessionHandle == 0)
-            {
-                using SmApi smApi = new();
-
-                smApi.Initialize();
-                smApi.GetServiceHandle(out _sessionHandle, ServiceName.Encode(ArpRName)).AbortOnFailure();
-            }
+            _allocator = ServiceBase.CurrentService.Allocator;
+            ServiceBase.CurrentService.Sm.GetServiceHandle(out _sessionHandle, ServiceName.Encode(ArpRName)).AbortOnFailure();
         }
 
         public Result GetApplicationInstanceId(out ulong applicationInstanceId, ulong applicationPid)
@@ -39,10 +33,8 @@ namespace Ryujinx.Horizon.Sdk.Arp
 
             writer.Write(applicationPid);
 
-            InitializeArpRService();
-
             Result result = ServiceUtil.SendRequest(out CmifResponse response, _sessionHandle, 3, sendPid: false, data);
-            if (result.IsFailure)
+            if (result.IsFailure())
             {
                 applicationInstanceId = 0;
 
@@ -65,10 +57,8 @@ namespace Ryujinx.Horizon.Sdk.Arp
 
             writer.Write(applicationInstanceId);
 
-            InitializeArpRService();
-
             Result result = ServiceUtil.SendRequest(out CmifResponse response, _sessionHandle, 0, sendPid: false, data);
-            if (result.IsFailure)
+            if (result.IsFailure())
             {
                 return result;
             }
@@ -92,10 +82,8 @@ namespace Ryujinx.Horizon.Sdk.Arp
             ulong bufferSize = (ulong)Unsafe.SizeOf<ApplicationControlProperty>();
             ulong bufferAddress = _allocator.Allocate(bufferSize);
 
-            InitializeArpRService();
-
             Result result = ServiceUtil.SendRequest(
-                out CmifResponse response,
+                out CmifResponse _,
                 _sessionHandle,
                 1,
                 sendPid: false,
@@ -103,12 +91,12 @@ namespace Ryujinx.Horizon.Sdk.Arp
                 [HipcBufferFlags.Out | HipcBufferFlags.MapAlias | HipcBufferFlags.FixedSize],
                 [new PointerAndSize(bufferAddress, bufferSize)]);
 
-            if (result.IsFailure)
+            if (result.IsFailure())
             {
                 return result;
             }
 
-            applicationControlProperty = HorizonStatic.AddressSpace.Read<ApplicationControlProperty>(bufferAddress);
+            applicationControlProperty = Horizon.GetCurrentProcess().CpuMemory.Read<ApplicationControlProperty>(bufferAddress);
 
             _allocator.Free(bufferAddress, bufferSize);
 
@@ -119,7 +107,7 @@ namespace Ryujinx.Horizon.Sdk.Arp
         {
             if (_sessionHandle != 0)
             {
-                HorizonStatic.Syscall.CloseHandle(_sessionHandle);
+                Syscall.CloseHandle(_sessionHandle);
 
                 _sessionHandle = 0;
             }

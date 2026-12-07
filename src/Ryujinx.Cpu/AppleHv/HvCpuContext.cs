@@ -7,19 +7,17 @@ namespace Ryujinx.Cpu.AppleHv
     [SupportedOSPlatform("macos")]
     class HvCpuContext : ICpuContext
     {
-        private readonly ITickSource _tickSource;
         private readonly HvMemoryManager _memoryManager;
 
-        public HvCpuContext(ITickSource tickSource, IMemoryManager memory, bool for64Bit)
+        public HvCpuContext(IMemoryManager memory, bool for64Bit)
         {
-            _tickSource = tickSource;
             _memoryManager = (HvMemoryManager)memory;
         }
 
         /// <inheritdoc/>
         public IExecutionContext CreateExecutionContext(ExceptionCallbacks exceptionCallbacks)
         {
-            return new HvExecutionContext(_tickSource, exceptionCallbacks);
+            return new HvExecutionContext(exceptionCallbacks);
         }
 
         /// <inheritdoc/>

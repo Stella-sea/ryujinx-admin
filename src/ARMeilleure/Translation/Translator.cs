@@ -21,6 +21,9 @@ namespace ARMeilleure.Translation
 {
     public class Translator
     {
+        [ThreadStatic] 
+        private static Translator _translator;
+        
         private readonly IJitMemoryAllocator _allocator;
         private readonly ConcurrentQueue<KeyValuePair<ulong, TranslatedFunction>> _oldFuncs;
 
@@ -78,6 +81,8 @@ namespace ARMeilleure.Translation
 
         public void Execute(State.ExecutionContext context, ulong address)
         {
+            _translator = this;
+            
             if (Interlocked.Increment(ref _threadCount) == 1)
             {
                 if (_ptc.State == PtcState.Enabled)
@@ -122,7 +127,7 @@ namespace ARMeilleure.Translation
             Statistics.InitializeTimer();
 
             NativeInterface.RegisterThread(context, Memory, this);
-
+            
             if (Optimizations.EnableDebugging)
             {
                 context.DebugPc = address;
@@ -208,6 +213,46 @@ namespace ARMeilleure.Translation
             EnqueueForDeletion(address, func);
 
             return address;
+        }
+
+        public static bool TryForceFinishExecution()
+        {
+            if (_translator is null)
+            {
+                return false;
+            }
+            
+            NativeInterface.UnregisterThread();
+
+            if (Interlocked.Decrement(ref _translator._threadCount) == 0)
+            {
+                _translator.Queue.Dispose();
+
+                Thread[] backgroundTranslationThreads = Interlocked.Exchange(ref _translator._backgroundTranslationThreads, null);
+
+                if (backgroundTranslationThreads != null)
+                {
+                    foreach (Thread thread in backgroundTranslationThreads)
+                    {
+                        thread.Join();
+                    }
+                }
+
+                _translator.ClearJitCache();
+                _translator.JitCache.Dispose();
+
+                _translator.Stubs.Dispose();
+                _translator.FunctionTable.Dispose();
+                _translator.CountTable.Dispose();
+
+                _translator._ptc.Close();
+                _translator._ptc.Profiler.Stop();
+
+                _translator._ptc.Dispose();
+                _translator._ptc.Profiler.Dispose();
+            }
+
+            return true;
         }
 
 

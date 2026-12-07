@@ -12,16 +12,24 @@ using LibHac.Tools.FsSystem.NcaUtils;
 using Ryujinx.Common;
 using Ryujinx.Common.Logging;
 using Ryujinx.HLE.HOS;
-using Ryujinx.HLE.HOS.Kernel;
-using Ryujinx.HLE.HOS.Kernel.Common;
-using Ryujinx.HLE.HOS.Kernel.Memory;
-using Ryujinx.HLE.HOS.Kernel.Process;
-using Ryujinx.HLE.Loaders.Executables;
+using Ryujinx.Horizon;
 using Ryujinx.Horizon.Common;
-using Ryujinx.Horizon.Sdk.Arp;
+using Ryujinx.Horizon.Kernel.Common;
+using Ryujinx.Horizon.Kernel.Memory;
+using Ryujinx.Horizon.Kernel.Process;
+using Ryujinx.Horizon.Results;
+using Ryujinx.Horizon.Sdk.Arp.Detail;
+using Ryujinx.Horizon.Sdk.Arp.Types;
+using Ryujinx.Horizon.Sdk.Ldr.Types.Executables;
+using Ryujinx.Horizon.Services;
+using Ryujinx.Horizon.Services.Account;
+using Ryujinx.Horizon.Services.Glue.Arp;
+using Ryujinx.Horizon.Services.Ncm;
+using Ryujinx.Horizon.Services.Ns;
 using System;
 using System.Runtime.InteropServices;
 using ApplicationId = LibHac.Ncm.ApplicationId;
+using StorageId = Ryujinx.Horizon.Sdk.Ncm.Types.StorageId;
 
 namespace Ryujinx.HLE.Loaders.Processes
 {
@@ -32,7 +40,7 @@ namespace Ryujinx.HLE.Loaders.Processes
         // TODO: Remove this workaround when ASLR is implemented.
         private const ulong CodeStartOffset = 0x500000UL;
 
-        public static LibHac.Result RegisterProgramMapInfo(Switch device, IFileSystem partitionFileSystem)
+        public static LibHac.Result RegisterProgramMapInfo(IFileSystem partitionFileSystem)
         {
             ulong applicationId = 0;
             int programCount = 0;
@@ -41,7 +49,7 @@ namespace Ryujinx.HLE.Loaders.Processes
 
             foreach (DirectoryEntryEx fileEntry in partitionFileSystem.EnumerateEntries("/", "*.nca"))
             {
-                Nca nca = partitionFileSystem.GetNca(device.FileSystem.KeySet, fileEntry.FullPath);
+                Nca nca = partitionFileSystem.GetNca(Switch.Current.FileSystem.KeySet, fileEntry.FullPath);
 
                 if (!nca.IsProgram)
                 {
@@ -90,10 +98,10 @@ namespace Ryujinx.HLE.Loaders.Processes
                 mapInfo[i].ProgramIndex = (byte)i;
             }
 
-            return device.System.LibHacHorizonManager.NsClient.Fs.RegisterProgramIndexMapInfo(mapInfo[..programCount]);
+            return NsService.NsClient.Fs.RegisterProgramIndexMapInfo(mapInfo[..programCount]);
         }
 
-        public static LibHac.Result EnsureSaveData(Switch device, ApplicationId applicationId, BlitStruct<ApplicationControlProperty> applicationControlProperty)
+        public static LibHac.Result EnsureSaveData(ApplicationId applicationId, BlitStruct<ApplicationControlProperty> applicationControlProperty)
         {
             Logger.Info?.Print(LogClass.Application, "Ensuring required savedata exists.");
 
@@ -112,7 +120,7 @@ namespace Ryujinx.HLE.Loaders.Processes
                 Logger.Warning?.Print(LogClass.Application, "No control file was found for this game. Using a dummy one instead. This may cause inaccuracies in some games.");
             }
 
-            LibHac.Result resultCode = device.System.LibHacHorizonManager.RyujinxClient.Fs.EnsureApplicationCacheStorage(out _, out _, applicationId, in control);
+            LibHac.Result resultCode = LibHacHorizonManager.RyujinxClient.Fs.EnsureApplicationCacheStorage(out _, out _, applicationId, in control);
             if (resultCode.IsFailure())
             {
                 Logger.Error?.Print(LogClass.Application, $"Error calling EnsureApplicationCacheStorage. Result code {resultCode.ToStringWithName()}");
@@ -120,9 +128,9 @@ namespace Ryujinx.HLE.Loaders.Processes
                 return resultCode;
             }
 
-            Uid userId = device.System.AccountManager.LastOpenedUser.UserId.ToLibHacUid();
+            Uid userId = AccountService.AccountManager.LastOpenedUser.UserId.ToLibHacUid();
 
-            resultCode = device.System.LibHacHorizonManager.RyujinxClient.Fs.EnsureApplicationSaveData(out _, applicationId, in control, in userId);
+            resultCode = LibHacHorizonManager.RyujinxClient.Fs.EnsureApplicationSaveData(out _, applicationId, in control, in userId);
             if (resultCode.IsFailure())
             {
                 Logger.Error?.Print(LogClass.Application, $"Error calling EnsureApplicationSaveData. Result code {resultCode.ToStringWithName()}");
@@ -131,7 +139,7 @@ namespace Ryujinx.HLE.Loaders.Processes
             return resultCode;
         }
 
-        public static bool LoadKip(KernelContext context, KipExecutable kip)
+        public static bool LoadKip(KipExecutable kip)
         {
             uint endOffset = kip.DataOffset + (uint)kip.Data.Length;
 
@@ -166,7 +174,7 @@ namespace Ryujinx.HLE.Loaders.Processes
 
             ProcessCreationInfo creationInfo = new(kip.Name, kip.Version, kip.ProgramId, codeAddress, codePagesCount, flags, 0, 0);
             MemoryRegion memoryRegion = kip.UsesSecureMemory ? MemoryRegion.Service : MemoryRegion.Application;
-            KMemoryRegionManager region = context.MemoryManager.MemoryRegions[(int)memoryRegion];
+            KMemoryRegionManager region = Switch.Current.System.MemoryManager.MemoryRegions[(int)memoryRegion];
 
             Result result = region.AllocatePages(out KPageList pageList, (ulong)codePagesCount);
             if (result != Result.Success)
@@ -176,11 +184,10 @@ namespace Ryujinx.HLE.Loaders.Processes
                 return false;
             }
 
-            KProcess process = new(context);
+            KProcess process = new();
 
             ArmProcessContextFactory processContextFactory = new(
-                context.Device.System.TickSource,
-                context.Device.Gpu,
+                Switch.Current.Gpu,
                 kip.ProgramId,
                 0,
                 kip.Version.ToString(),
@@ -190,7 +197,7 @@ namespace Ryujinx.HLE.Loaders.Processes
                 codeAddress,
                 codeSize);
 
-            result = process.InitializeKip(creationInfo, kip.Capabilities, pageList, context.ResourceLimit, memoryRegion, context.Device.Configuration.MemoryConfiguration, processContextFactory);
+            result = process.InitializeKip(creationInfo, kip.Capabilities, pageList, Switch.Current.System.ResourceLimit, memoryRegion, processContextFactory);
             if (result != Result.Success)
             {
                 Logger.Error?.Print(LogClass.Loader, $"Process initialization returned error \"{result}\".");
@@ -216,14 +223,12 @@ namespace Ryujinx.HLE.Loaders.Processes
                 return false;
             }
 
-            context.Processes.TryAdd(process.Pid, process);
+            Switch.Current.System.Processes.TryAdd(process.Pid, process);
 
             return true;
         }
 
         public static ProcessResult LoadNsos(
-            Switch device,
-            KernelContext context,
             MetaLoader metaLoader,
             BlitStruct<ApplicationControlProperty> applicationControlProperties,
             bool diskCacheEnabled,
@@ -235,7 +240,7 @@ namespace Ryujinx.HLE.Loaders.Processes
             byte[] arguments = null,
             params ReadOnlySpan<IExecutable> executables)
         {
-            context.Device.System.ServiceTable.WaitServicesReady();
+            ServiceTable.WaitServicesReady();
 
             LibHac.Result resultCode = metaLoader.GetNpdm(out LibHac.Loader.Npdm npdm);
 
@@ -316,32 +321,32 @@ namespace Ryujinx.HLE.Loaders.Processes
                 0,
                 personalMmHeapPagesCount);
 
-            context.Device.System.LibHacHorizonManager.InitializeApplicationClient(new ProgramId(programId), in npdm);
+            LibHacHorizonManager.InitializeApplicationClient(new ProgramId(programId), in npdm);
 
             Result result;
 
-            KResourceLimit resourceLimit = new(context);
+            KResourceLimit resourceLimit = new();
 
-            long applicationRgSize = (long)context.MemoryManager.MemoryRegions[(int)MemoryRegion.Application].Size;
+            long applicationRgSize = (long)Switch.Current.System.MemoryManager.MemoryRegions[(int)MemoryRegion.Application].Size;
 
             result = resourceLimit.SetLimitValue(LimitableResource.Memory, applicationRgSize);
 
-            if (result.IsSuccess)
+            if (result.IsSuccess())
             {
                 result = resourceLimit.SetLimitValue(LimitableResource.Thread, 608);
             }
 
-            if (result.IsSuccess)
+            if (result.IsSuccess())
             {
                 result = resourceLimit.SetLimitValue(LimitableResource.Event, 700);
             }
 
-            if (result.IsSuccess)
+            if (result.IsSuccess())
             {
                 result = resourceLimit.SetLimitValue(LimitableResource.TransferMemory, 128);
             }
 
-            if (result.IsSuccess)
+            if (result.IsSuccess())
             {
                 result = resourceLimit.SetLimitValue(LimitableResource.Session, 894);
             }
@@ -353,7 +358,7 @@ namespace Ryujinx.HLE.Loaders.Processes
                 return ProcessResult.Failed;
             }
 
-            KProcess process = new(context, allowCodeMemoryForJit);
+            KProcess process = new(allowCodeMemoryForJit);
 
             // NOTE: This field doesn't exists one firmware pre-5.0.0, a workaround have to be found.
             MemoryRegion memoryRegion = (MemoryRegion)(npdm.Acid.Flags >> 2 & 0xf);
@@ -372,12 +377,11 @@ namespace Ryujinx.HLE.Loaders.Processes
             }
             else
             {
-                displayVersion = device.System.ContentManager.GetCurrentFirmwareVersion()?.VersionString ?? string.Empty;
+                displayVersion = NcmService.ContentManager.GetCurrentFirmwareVersion()?.VersionString ?? string.Empty;
             }
 
             ArmProcessContextFactory processContextFactory = new(
-                context.Device.System.TickSource,
-                context.Device.Gpu,
+                Switch.Current.Gpu,
                 programId,
                 programIndex,
                 displayVersion,
@@ -392,7 +396,6 @@ namespace Ryujinx.HLE.Loaders.Processes
                 MemoryMarshal.Cast<byte, uint>(npdm.KernelCapabilityData),
                 resourceLimit,
                 memoryRegion,
-                context.Device.Configuration.MemoryConfiguration,
                 processContextFactory);
 
             if (result != Result.Success)
@@ -417,7 +420,7 @@ namespace Ryujinx.HLE.Loaders.Processes
 
             process.DefaultCpuCore = meta.DefaultCpuId;
 
-            context.Processes.TryAdd(process.Pid, process);
+            Switch.Current.System.Processes.TryAdd(process.Pid, process);
 
             // Keep the build ids because the tamper machine uses them to know which process to associate a
             // tamper to and also keep the starting address of each executable inside a process because some
@@ -431,7 +434,7 @@ namespace Ryujinx.HLE.Loaders.Processes
                 process.MemoryManager.CodeRegionStart);
 
             // Once everything is loaded, we can load cheats.
-            device.Configuration.VirtualFileSystem.ModLoader.LoadCheats(programId, tamperInfo, device.TamperMachine);
+            ((ModLoader)Switch.Current.FileSystem.ModLoader).LoadCheats(programId, tamperInfo, Switch.Current.TamperMachine);
 
             ProcessResult processResult = new(
                 metaLoader,
@@ -443,23 +446,23 @@ namespace Ryujinx.HLE.Loaders.Processes
                 programIndex,
                 meta.MainThreadPriority,
                 meta.MainThreadStackSize,
-                device.System.State.DesiredTitleLanguage);
+                Switch.Current.System.State.DesiredTitleLanguage);
 
             // Register everything in arp service.
-            device.System.ServiceTable.ArpWriter.AcquireRegistrar(out IRegistrar registrar);
-            registrar.SetApplicationControlProperty(MemoryMarshal.Cast<byte, Horizon.Sdk.Ns.ApplicationControlProperty>(applicationControlProperties.ByteSpan)[0]);
+            ArpIpcServer.Writer.AcquireRegistrar(out IRegistrar registrar);
+            registrar.SetApplicationControlProperty(MemoryMarshal.Cast<byte, Horizon.Sdk.Ns.Types.ApplicationControlProperty>(applicationControlProperties.ByteSpan)[0]);
             // TODO: Handle Version and StorageId when it will be needed.
             registrar.SetApplicationLaunchProperty(new ApplicationLaunchProperty()
             {
-                ApplicationId = new Horizon.Sdk.Ncm.ApplicationId(programId),
+                ApplicationId = new Horizon.Sdk.Ncm.Types.ApplicationId(programId),
                 Version = 0x00,
-                Storage = Horizon.Sdk.Ncm.StorageId.BuiltInUser,
-                PatchStorage = Horizon.Sdk.Ncm.StorageId.None,
+                Storage = StorageId.BuiltInUser,
+                PatchStorage = StorageId.None,
                 ApplicationKind = ApplicationKind.Application,
             });
 
-            device.System.ServiceTable.ArpReader.GetApplicationInstanceId(out ulong applicationInstanceId, process.Pid);
-            device.System.ServiceTable.ArpWriter.AcquireApplicationProcessPropertyUpdater(out IUpdater updater, applicationInstanceId);
+            ArpIpcServer.Reader.GetApplicationInstanceId(out ulong applicationInstanceId, process.Pid);
+            ArpIpcServer.Writer.AcquireApplicationProcessPropertyUpdater(out IUpdater updater, applicationInstanceId);
             updater.SetApplicationProcessProperty(process.Pid, new ApplicationProcessProperty() { ProgramIndex = programIndex });
 
             return processResult;

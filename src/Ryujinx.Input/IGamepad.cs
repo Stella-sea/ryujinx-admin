@@ -1,6 +1,6 @@
 using Ryujinx.Common.Configuration.Hid;
 using Ryujinx.Common.Memory;
-using Ryujinx.HLE.HOS.Services.Hid;
+using Ryujinx.Horizon.Sdk.Hid.Types.Vibration;
 using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;

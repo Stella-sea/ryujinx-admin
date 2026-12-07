@@ -1,13 +1,12 @@
-using Ryujinx.Horizon.Common;
-
 namespace Ryujinx.Horizon.Sdk.Friends
 {
-    static class FriendResult
+    enum FriendResult
     {
-        private const int ModuleId = 121;
+        ModuleId = 121,
+        ErrorCodeShift = 9,
 
-        public static Result InvalidArgument => new(ModuleId, 2);
-        public static Result InternetRequestDenied => new(ModuleId, 6);
-        public static Result NotificationQueueEmpty => new(ModuleId, 15);
+        InvalidArgument = (2 << ErrorCodeShift) | ModuleId,
+        InternetRequestDenied = (6 << ErrorCodeShift) | ModuleId,
+        NotificationQueueEmpty = (15 << ErrorCodeShift) | ModuleId,
     }
 }

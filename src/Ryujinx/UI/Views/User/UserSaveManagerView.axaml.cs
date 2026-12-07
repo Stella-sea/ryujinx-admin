@@ -12,8 +12,10 @@ using Ryujinx.Ava.UI.Controls;
 using Ryujinx.Ava.UI.Helpers;
 using Ryujinx.Ava.UI.Models;
 using Ryujinx.Ava.UI.ViewModels;
-using Ryujinx.HLE.FileSystem;
-using Ryujinx.HLE.HOS.Services.Account.Acc;
+using Ryujinx.Horizon.Sdk.Account.Impl;
+using Ryujinx.Horizon.Sdk.Fssrv.Impl;
+using Ryujinx.Horizon.Sdk.Ncm.Impl;
+using Ryujinx.Horizon.Services.Account;
 using System;
 using System.Collections.ObjectModel;
 using System.Threading.Tasks;
@@ -25,7 +27,6 @@ namespace Ryujinx.Ava.UI.Views.User
 {
     public partial class UserSaveManagerView : RyujinxControl<UserSaveManagerViewModel>
     {
-        private AccountManager _accountManager;
         private HorizonClient _horizonClient;
         private VirtualFileSystem _virtualFileSystem;
         private NavigationDialogHost _parent;
@@ -46,8 +47,7 @@ namespace Ryujinx.Ava.UI.Views.User
                 switch (arg.NavigationMode)
                 {
                     case FANavigationMode.New:
-                        (NavigationDialogHost parent, AccountManager accountManager, HorizonClient client, VirtualFileSystem virtualFileSystem) = ((NavigationDialogHost parent, AccountManager accountManager, HorizonClient client, VirtualFileSystem virtualFileSystem))arg.Parameter;
-                        _accountManager = accountManager;
+                        (NavigationDialogHost parent, HorizonClient client, VirtualFileSystem virtualFileSystem) = ((NavigationDialogHost parent, HorizonClient client, VirtualFileSystem virtualFileSystem))arg.Parameter;
                         _horizonClient = client;
                         _virtualFileSystem = virtualFileSystem;
 
@@ -55,7 +55,7 @@ namespace Ryujinx.Ava.UI.Views.User
                         break;
                 }
 
-                DataContext = ViewModel = new UserSaveManagerViewModel(_accountManager);
+                DataContext = ViewModel = new UserSaveManagerViewModel();
                 ((FAContentDialog)_parent.Parent).Title = $"{LocaleManager.Instance[LocaleKeys.UserProfileWindowTitle]} - {ViewModel.SaveManagerHeading}";
 
                 Task.Run(LoadSaves);
@@ -69,7 +69,7 @@ namespace Ryujinx.Ava.UI.Views.User
             SaveDataFilter saveDataFilter = SaveDataFilter.Make(
                 programId: default,
                 saveType: SaveDataType.Account,
-                new UserId((ulong)_accountManager.LastOpenedUser.UserId.High, (ulong)_accountManager.LastOpenedUser.UserId.Low),
+                AccountService.AccountManager.LastOpenedUser.UserId.ToLibHac(),
                 saveDataId: default,
                 index: default);
 

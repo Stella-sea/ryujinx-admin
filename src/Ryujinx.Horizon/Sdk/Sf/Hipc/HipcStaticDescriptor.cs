@@ -1,6 +1,6 @@
 namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 {
-    readonly struct HipcStaticDescriptor
+    public readonly struct HipcStaticDescriptor
     {
         private readonly ulong _data;
 

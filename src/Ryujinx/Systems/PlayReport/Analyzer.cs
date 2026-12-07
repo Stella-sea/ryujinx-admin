@@ -123,7 +123,7 @@ namespace Ryujinx.Ava.Systems.PlayReport
         public FormattedValue Format(
             string runningGameId,
             ApplicationMetadata appMeta,
-            Horizon.Prepo.Types.PlayReport playReport
+            Horizon.Sdk.Prepo.Types.PlayReport playReport
         )
         {
             if (!playReport.ReportData.IsDictionary)

@@ -23,14 +23,16 @@ namespace Ryujinx.Horizon.Generators.Hipc
         private const string TypeSystemSpan = "System.Span";
         private const string TypeStructLayoutAttribute = "System.Runtime.InteropServices.StructLayoutAttribute";
 
-        public const string CommandAttributeName = "CmifCommandAttribute";
+        public const string CmifCommandAttributeName = "CmifCommandAttribute";
+        public const string TipcCommandAttributeName = "TipcCommandAttribute";
 
-        private const string TypeResult = "Ryujinx.Horizon.Common.Result";
+        private const string TypeResult = "Ryujinx.Horizon.Results.Result";
         private const string TypeBufferAttribute = "Ryujinx.Horizon.Sdk.Sf.BufferAttribute";
         private const string TypeCopyHandleAttribute = "Ryujinx.Horizon.Sdk.Sf.CopyHandleAttribute";
         private const string TypeMoveHandleAttribute = "Ryujinx.Horizon.Sdk.Sf.MoveHandleAttribute";
         private const string TypeClientProcessIdAttribute = "Ryujinx.Horizon.Sdk.Sf.ClientProcessIdAttribute";
-        private const string TypeCommandAttribute = "Ryujinx.Horizon.Sdk.Sf." + CommandAttributeName;
+        private const string CmifTypeCommandAttribute = "Ryujinx.Horizon.Sdk.Sf." + CmifCommandAttributeName;
+        private const string TipcTypeCommandAttribute = "Ryujinx.Horizon.Sdk.Sf." + TipcCommandAttributeName;
         private const string TypeIServiceObject = "Ryujinx.Horizon.Sdk.Sf.IServiceObject";
 
         private enum Modifier
@@ -61,17 +63,17 @@ namespace Ryujinx.Horizon.Generators.Hipc
         {
             HipcSyntaxReceiver syntaxReceiver = (HipcSyntaxReceiver)context.SyntaxReceiver;
 
-            foreach (CommandInterface commandInterface in syntaxReceiver.CommandInterfaces)
+            foreach (ClassDeclarationSyntax classDeclarationSyntax in syntaxReceiver.Classes)
             {
-                if (!NeedsIServiceObjectImplementation(context.Compilation, commandInterface.ClassDeclarationSyntax))
+                if (!NeedsIServiceObjectImplementation(context.Compilation, classDeclarationSyntax))
                 {
                     continue;
                 }
 
                 CodeGenerator generator = new();
-                string className = commandInterface.ClassDeclarationSyntax.Identifier.ToString();
+                string className = classDeclarationSyntax.Identifier.ToString();
 
-                generator.AppendLine("using Ryujinx.Horizon.Common;");
+                generator.AppendLine("using Ryujinx.Horizon.Results;");
                 generator.AppendLine("using Ryujinx.Horizon.Sdk.Sf;");
                 generator.AppendLine("using Ryujinx.Horizon.Sdk.Sf.Cmif;");
                 generator.AppendLine("using Ryujinx.Horizon.Sdk.Sf.Hipc;");
@@ -81,18 +83,28 @@ namespace Ryujinx.Horizon.Generators.Hipc
                 generator.AppendLine("using System.Runtime.CompilerServices;");
                 generator.AppendLine("using System.Runtime.InteropServices;");
                 generator.AppendLine();
-                generator.EnterScope($"namespace {GetNamespaceName(commandInterface.ClassDeclarationSyntax)}");
+                generator.EnterScope($"namespace {GetNamespaceName(classDeclarationSyntax)}");
                 generator.EnterScope($"partial class {className}");
+                
+                CommandInterface commandInterface = new(classDeclarationSyntax);
+                GetMethods(context.Compilation, commandInterface);
 
                 GenerateMethodTable(generator, context.Compilation, commandInterface);
 
-                foreach (MethodDeclarationSyntax method in commandInterface.CommandImplementations)
+                foreach (MethodDeclarationSyntax method in commandInterface.CmifCommandImplementations)
                 {
                     generator.AppendLine();
 
-                    GenerateMethod(generator, context.Compilation, method);
+                    GenerateCmifMethod(generator, context.Compilation, method);
                 }
 
+                foreach (MethodDeclarationSyntax method in commandInterface.TipcCommandImplementations)
+                {
+                    generator.AppendLine();
+
+                    GenerateTipcMethod(generator, context.Compilation, method);
+                }
+                
                 generator.LeaveScope();
                 generator.LeaveScope();
 
@@ -117,25 +129,35 @@ namespace Ryujinx.Horizon.Generators.Hipc
 
         private static void GenerateMethodTable(CodeGenerator generator, Compilation compilation, CommandInterface commandInterface)
         {
-            generator.EnterScope($"public IReadOnlyDictionary<int, CommandHandler> GetCommandHandlers()");
-
-            if (commandInterface.CommandImplementations.Count == 0)
+            if (NeedsGetCommandHandlersOverride(compilation, commandInterface.ClassDeclarationSyntax))
             {
-                generator.AppendLine("return FrozenDictionary<int, CommandHandler>.Empty;");
+                generator.EnterScope($"public new (IReadOnlyDictionary<int, CommandHandler>, IReadOnlyDictionary<int, CommandHandler>) GetCommandHandlers()");
             }
             else
             {
-                generator.EnterScope($"return FrozenDictionary.ToFrozenDictionary(new []");
+                generator.EnterScope($"public (IReadOnlyDictionary<int, CommandHandler>, IReadOnlyDictionary<int, CommandHandler>) GetCommandHandlers()");
+            }
 
-                foreach (MethodDeclarationSyntax method in commandInterface.CommandImplementations)
+            generator.AppendLine("return (");
+            generator.IncreaseIndentation();
+            
+            if (commandInterface.CmifCommandImplementations.Count == 0)
+            {
+                generator.AppendLine("FrozenDictionary<int, CommandHandler>.Empty, ");
+            }
+            else
+            {
+                generator.EnterScope($"FrozenDictionary.ToFrozenDictionary(new []");
+
+                foreach (MethodDeclarationSyntax method in commandInterface.CmifCommandImplementations)
                 {
-                    foreach (string commandId in GetAttributeArguments(compilation, method, TypeCommandAttribute, 0))
+                    foreach (string commandId in GetAttributeArguments(compilation, method, CmifTypeCommandAttribute, 0))
                     {
                         string[] args = new string[method.ParameterList.Parameters.Count];
 
                         if (args.Length == 0)
                         {
-                            generator.AppendLine($"KeyValuePair.Create({commandId}, new CommandHandler({method.Identifier.Text}, Array.Empty<CommandArg>())),");
+                            generator.AppendLine($"KeyValuePair.Create({commandId}, new CommandHandler({method.Identifier.Text}, tipc: false, Array.Empty<CommandArg>())),");
                         }
                         else
                         {
@@ -176,13 +198,81 @@ namespace Ryujinx.Horizon.Generators.Hipc
                                 args[index++] = arg;
                             }
 
-                            generator.AppendLine($"KeyValuePair.Create({commandId}, new CommandHandler({method.Identifier.Text}, {string.Join(", ", args)})),");
+                            generator.AppendLine($"KeyValuePair.Create({commandId}, new CommandHandler({method.Identifier.Text}, tipc: false, {string.Join(", ", args)})),");
                         }
                     }
                 }
 
-                generator.LeaveScope(");");
+                generator.LeaveScope("),");
             }
+
+            if (commandInterface.TipcCommandImplementations.Count == 0)
+            {
+                generator.AppendLine("FrozenDictionary<int, CommandHandler>.Empty");
+            }
+            else
+            {
+                generator.EnterScope($"FrozenDictionary.ToFrozenDictionary(new []");
+                
+                foreach (MethodDeclarationSyntax method in commandInterface.TipcCommandImplementations)
+                {
+                    foreach (string commandId in GetAttributeArguments(compilation, method, TipcTypeCommandAttribute, 0))
+                    {
+                        string[] args = new string[method.ParameterList.Parameters.Count];
+
+                        if (args.Length == 0)
+                        {
+                            generator.AppendLine($"KeyValuePair.Create({commandId}, new CommandHandler({method.Identifier.Text}Tipc, tipc: true, Array.Empty<CommandArg>())),");
+                        }
+                        else
+                        {
+                            int index = 0;
+
+                            foreach (ParameterSyntax parameter in method.ParameterList.Parameters)
+                            {
+                                string canonicalTypeName = GetCanonicalTypeNameWithGenericArguments(compilation, parameter.Type);
+                                CommandArgType argType = GetCommandArgType(compilation, parameter);
+
+                                string arg;
+
+                                if (argType == CommandArgType.Buffer)
+                                {
+                                    string bufferFlags = GetFirstAttributeArgument(compilation, parameter, TypeBufferAttribute, 0);
+                                    string bufferFixedSize = GetFirstAttributeArgument(compilation, parameter, TypeBufferAttribute, 1);
+
+                                    if (bufferFixedSize != null)
+                                    {
+                                        arg = $"new CommandArg({bufferFlags} | HipcBufferFlags.FixedSize, {bufferFixedSize})";
+                                    }
+                                    else
+                                    {
+                                        arg = $"new CommandArg({bufferFlags})";
+                                    }
+                                }
+                                else if (argType is CommandArgType.InArgument or CommandArgType.OutArgument)
+                                {
+                                    string alignment = GetTypeAlignmentExpression(compilation, parameter.Type);
+
+                                    arg = $"new CommandArg(CommandArgType.{argType}, Unsafe.SizeOf<{canonicalTypeName}>(), {alignment})";
+                                }
+                                else
+                                {
+                                    arg = $"new CommandArg(CommandArgType.{argType})";
+                                }
+
+                                args[index++] = arg;
+                            }
+
+                            generator.AppendLine($"KeyValuePair.Create({commandId}, new CommandHandler({method.Identifier.Text}Tipc, tipc: true, {string.Join(", ", args)})),");
+                        }
+                    }
+                }
+                
+                generator.LeaveScope(")");
+            }
+            
+            generator.DecreaseIndentation();
+            generator.AppendLine(");");
 
             generator.LeaveScope();
         }
@@ -205,7 +295,7 @@ namespace Ryujinx.Horizon.Generators.Hipc
             return GetAttributeArguments(compilation, syntaxNode, attributeName, argIndex).FirstOrDefault();
         }
 
-        private static void GenerateMethod(CodeGenerator generator, Compilation compilation, MethodDeclarationSyntax method)
+        private static void GenerateCmifMethod(CodeGenerator generator, Compilation compilation, MethodDeclarationSyntax method)
         {
             int inObjectsCount = 0;
             int outObjectsCount = 0;
@@ -237,7 +327,7 @@ namespace Ryujinx.Horizon.Generators.Hipc
                 "ReadOnlySpan<byte> inRawData, " +
                 "ref Span<CmifOutHeader> outHeader)");
 
-            bool returnsResult = method.ReturnType != null && GetCanonicalTypeName(compilation, method.ReturnType) == TypeResult;
+            bool returnsResult = method.ReturnType != null && method.ReturnType.GetText().ToString().Contains("Result");
 
             if (returnsResult || buffersCount != 0 || inObjectsCount != 0)
             {
@@ -249,7 +339,7 @@ namespace Ryujinx.Horizon.Generators.Hipc
                     generator.AppendLine();
 
                     generator.AppendLine($"{ResultVariableName} = processor.ProcessBuffers(ref context, {IsBufferMapAliasVariableName}, runtimeMetadata);");
-                    generator.EnterScope($"if ({ResultVariableName}.IsFailure)");
+                    generator.EnterScope($"if ({ResultVariableName}.IsFailure())");
                     generator.AppendLine($"return {ResultVariableName};");
                     generator.LeaveScope();
                 }
@@ -267,7 +357,7 @@ namespace Ryujinx.Horizon.Generators.Hipc
                 generator.AppendLine();
 
                 generator.AppendLine($"{ResultVariableName} = processor.GetInObjects(context.Processor, {InObjectsVariableName});");
-                generator.EnterScope($"if ({ResultVariableName}.IsFailure)");
+                generator.EnterScope($"if ({ResultVariableName}.IsFailure())");
                 generator.AppendLine($"return {ResultVariableName};");
                 generator.LeaveScope();
                 generator.AppendLine();
@@ -377,7 +467,7 @@ namespace Ryujinx.Horizon.Generators.Hipc
                     else if (argType == CommandArgType.InObject)
                     {
                         generator.EnterScope($"if (!({value} is {canonicalTypeName} {argName}))");
-                        generator.AppendLine("return SfResult.InvalidInObject;");
+                        generator.AppendLine("return (Result)CmifResult.InvalidInObject;");
                         generator.LeaveScope();
                     }
                     else
@@ -405,13 +495,13 @@ namespace Ryujinx.Horizon.Generators.Hipc
 
             if (returnsResult)
             {
-                generator.AppendLine($"{ResultVariableName} = {method.Identifier.Text}({string.Join(", ", args)});");
+                generator.AppendLine($"{ResultVariableName} = (Result){method.Identifier.Text}({string.Join(", ", args)});");
                 generator.AppendLine();
 
                 generator.AppendLine($"Span<byte> {OutRawDataVariableName};");
                 generator.AppendLine();
 
-                generator.EnterScope($"if ({ResultVariableName}.IsFailure)");
+                generator.EnterScope($"if ({ResultVariableName}.IsFailure())");
                 generator.AppendLine($"context.Processor.PrepareForErrorReply(ref context, out {OutRawDataVariableName}, runtimeMetadata);");
                 generator.AppendLine($"CommandHandler.GetCmifOutHeaderPointer(ref outHeader, ref {OutRawDataVariableName});");
                 generator.AppendLine($"return {ResultVariableName};");
@@ -432,7 +522,7 @@ namespace Ryujinx.Horizon.Generators.Hipc
             generator.AppendLine();
 
             generator.EnterScope($"if ({OutRawDataVariableName}.Length < processor.OutRawDataSize)");
-            generator.AppendLine("return SfResult.InvalidOutRawSize;");
+            generator.AppendLine("return (Result)CmifResult.InvalidOutRawSize;");
             generator.LeaveScope();
 
             if (outParameters.Count != 0)
@@ -464,6 +554,281 @@ namespace Ryujinx.Horizon.Generators.Hipc
                     }
                 }
             }
+
+            generator.AppendLine();
+
+            if (outObjectsCount != 0 || buffersCount != 0)
+            {
+                if (outObjectsCount != 0)
+                {
+                    generator.AppendLine($"HipcCommandProcessor.SetOutObjects(ref context, {ResponseVariableName}, {OutObjectsVariableName});");
+                }
+
+                if (buffersCount != 0)
+                {
+                    generator.AppendLine($"processor.SetOutBuffers({ResponseVariableName}, {IsBufferMapAliasVariableName});");
+                }
+
+                generator.AppendLine();
+            }
+
+            generator.AppendLine("return Result.Success;");
+            generator.LeaveScope();
+        }
+
+        private static void GenerateTipcMethod(CodeGenerator generator, Compilation compilation, MethodDeclarationSyntax method)
+        {
+            int inObjectsCount = 0;
+            int outObjectsCount = 0;
+            int buffersCount = 0;
+
+            foreach (ParameterSyntax parameter in method.ParameterList.Parameters)
+            {
+                if (IsObject(compilation, parameter))
+                {
+                    if (IsIn(parameter))
+                    {
+                        inObjectsCount++;
+                    }
+                    else
+                    {
+                        outObjectsCount++;
+                    }
+                }
+                else if (IsBuffer(compilation, parameter))
+                {
+                    buffersCount++;
+                }
+            }
+
+            generator.EnterScope($"private Result {method.Identifier.Text}Tipc(" +
+                "ref ServiceDispatchContext context, " +
+                "HipcCommandProcessor processor, " +
+                "ServerMessageRuntimeMetadata runtimeMetadata, " +
+                "ReadOnlySpan<byte> inRawData, " +
+                "ref Span<CmifOutHeader> outHeader)");
+
+            bool returnsResult = method.ReturnType != null && method.ReturnType.GetText().ToString().Contains("Result");
+
+            if (returnsResult || buffersCount != 0 || inObjectsCount != 0)
+            {
+                generator.AppendLine($"Result {ResultVariableName};");
+
+                if (buffersCount != 0)
+                {
+                    generator.AppendLine($"Span<bool> {IsBufferMapAliasVariableName} = stackalloc bool[{method.ParameterList.Parameters.Count}];");
+                    generator.AppendLine();
+
+                    generator.AppendLine($"{ResultVariableName} = processor.ProcessBuffers(ref context, {IsBufferMapAliasVariableName}, runtimeMetadata);");
+                    generator.EnterScope($"if ({ResultVariableName}.IsFailure())");
+                    generator.AppendLine($"return {ResultVariableName};");
+                    generator.LeaveScope();
+                }
+
+                generator.AppendLine();
+            }
+
+            List<OutParameter> outParameters = [];
+
+            string[] args = new string[method.ParameterList.Parameters.Count];
+
+            if (inObjectsCount != 0)
+            {
+                generator.AppendLine($"var {InObjectsVariableName} = new IServiceObject[{inObjectsCount}];");
+                generator.AppendLine();
+
+                generator.AppendLine($"{ResultVariableName} = processor.GetInObjects(context.Processor, {InObjectsVariableName});");
+                generator.EnterScope($"if ({ResultVariableName}.IsFailure())");
+                generator.AppendLine($"return {ResultVariableName};");
+                generator.LeaveScope();
+                generator.AppendLine();
+            }
+
+            if (outObjectsCount != 0)
+            {
+                generator.AppendLine($"var {OutObjectsVariableName} = new IServiceObject[{outObjectsCount}];");
+            }
+
+            int index = 0;
+            int inArgIndex = 0;
+            int outArgIndex = 0;
+            int inCopyHandleIndex = 0;
+            int inMoveHandleIndex = 0;
+            int inObjectIndex = 0;
+
+            foreach (ParameterSyntax parameter in method.ParameterList.Parameters)
+            {
+                string name = parameter.Identifier.Text;
+                string argName = GetPrefixedArgName(name);
+                string canonicalTypeName = GetCanonicalTypeNameWithGenericArguments(compilation, parameter.Type);
+                CommandArgType argType = GetCommandArgType(compilation, parameter);
+                Modifier modifier = GetModifier(parameter);
+                bool isNonSpanBuffer = false;
+
+                if (modifier == Modifier.Out)
+                {
+                    if (IsNonSpanOutBuffer(compilation, parameter))
+                    {
+                        generator.AppendLine($"using var {argName} = CommandSerialization.GetWritableRegion(processor.GetBufferRange({index}));");
+
+                        argName = $"out {GenerateSpanCastElement0(canonicalTypeName, $"{argName}.Memory.Span")}";
+                    }
+                    else
+                    {
+                        outParameters.Add(new OutParameter(argName, canonicalTypeName, outArgIndex++, argType));
+
+                        argName = $"out {canonicalTypeName} {argName}";
+                    }
+                }
+                else
+                {
+                    string value = $"default({canonicalTypeName})";
+
+                    switch (argType)
+                    {
+                        case CommandArgType.InArgument:
+                            value = $"CommandSerialization.DeserializeArg<{canonicalTypeName}>(inRawData, processor.GetInArgOffset({inArgIndex++}))";
+                            break;
+                        case CommandArgType.InCopyHandle:
+                            value = $"CommandSerialization.DeserializeCopyHandle(ref context, {inCopyHandleIndex++})";
+                            break;
+                        case CommandArgType.InMoveHandle:
+                            value = $"CommandSerialization.DeserializeMoveHandle(ref context, {inMoveHandleIndex++})";
+                            break;
+                        case CommandArgType.ProcessId:
+                            value = "CommandSerialization.DeserializeClientProcessId(ref context)";
+                            break;
+                        case CommandArgType.InObject:
+                            value = $"{InObjectsVariableName}[{inObjectIndex++}]";
+                            break;
+                        case CommandArgType.Buffer:
+                            if (IsMemory(compilation, parameter))
+                            {
+                                value = $"CommandSerialization.GetWritableRegion(processor.GetBufferRange({index}))";
+                            }
+                            else if (IsReadOnlySequence(compilation, parameter))
+                            {
+                                value = $"CommandSerialization.GetReadOnlySequence(processor.GetBufferRange({index}))";
+                            }
+                            else if (IsReadOnlySpan(compilation, parameter))
+                            {
+                                string spanGenericTypeName = GetCanonicalTypeNameOfGenericArgument(compilation, parameter.Type, 0);
+                                value = GenerateSpanCast(spanGenericTypeName, $"CommandSerialization.GetReadOnlySpan(processor.GetBufferRange({index}))");
+                            }
+                            else if (IsSpan(compilation, parameter))
+                            {
+                                value = $"CommandSerialization.GetWritableRegion(processor.GetBufferRange({index}))";
+                            }
+                            else
+                            {
+                                value = $"CommandSerialization.GetRef<{canonicalTypeName}>(processor.GetBufferRange({index}))";
+                                isNonSpanBuffer = true;
+                            }
+
+                            break;
+                    }
+
+                    if (IsMemory(compilation, parameter))
+                    {
+                        generator.AppendLine($"using var {argName} = {value};");
+
+                        argName = $"{argName}.Memory";
+                    }
+                    else if (IsSpan(compilation, parameter))
+                    {
+                        generator.AppendLine($"using var {argName} = {value};");
+
+                        string spanGenericTypeName = GetCanonicalTypeNameOfGenericArgument(compilation, parameter.Type, 0);
+                        argName = GenerateSpanCast(spanGenericTypeName, $"{argName}.Memory.Span");
+                    }
+                    else if (isNonSpanBuffer)
+                    {
+                        generator.AppendLine($"ref var {argName} = ref {value};");
+                    }
+                    else if (argType == CommandArgType.InObject)
+                    {
+                        generator.EnterScope($"if (!({value} is {canonicalTypeName} {argName}))");
+                        generator.AppendLine("return CmifResult.InvalidInObject;");
+                        generator.LeaveScope();
+                    }
+                    else
+                    {
+                        generator.AppendLine($"var {argName} = {value};");
+                    }
+                }
+
+                if (modifier == Modifier.Ref)
+                {
+                    argName = $"ref {argName}";
+                }
+                else if (modifier == Modifier.In)
+                {
+                    argName = $"in {argName}";
+                }
+
+                args[index++] = argName;
+            }
+
+            if (args.Length - outParameters.Count > 0)
+            {
+                generator.AppendLine();
+            }
+
+            if (returnsResult)
+            {
+                generator.AppendLine($"{ResultVariableName} = (Result){method.Identifier.Text}({string.Join(", ", args)});");
+                generator.AppendLine();
+
+                generator.EnterScope($"if ({ResultVariableName}.IsFailure())");
+                generator.AppendLine($"context.Processor.PrepareForTipcErrorReply(ref context, out _, runtimeMetadata);");
+                generator.AppendLine($"return {ResultVariableName};");
+                generator.LeaveScope();
+            }
+            else
+            {
+                generator.AppendLine($"{method.Identifier.Text}({string.Join(", ", args)});");
+            }
+
+            generator.AppendLine();
+
+            generator.AppendLine($"var {ResponseVariableName} = context.Processor.PrepareForTipcReply(ref context, out Span<byte> {OutRawDataVariableName}, runtimeMetadata);");
+            generator.AppendLine();
+
+            generator.EnterScope($"if ({OutRawDataVariableName}.Length < processor.OutRawDataSize)");
+            generator.AppendLine("return (Result)CmifResult.InvalidOutRawSize;");
+            generator.LeaveScope();
+
+            if (outParameters.Count != 0)
+            {
+                generator.AppendLine();
+
+                int outCopyHandleIndex = 0;
+                int outMoveHandleIndex = outObjectsCount;
+                int outObjectIndex = 0;
+
+                for (int outIndex = 0; outIndex < outParameters.Count; outIndex++)
+                {
+                    OutParameter outParameter = outParameters[outIndex];
+
+                    switch (outParameter.Type)
+                    {
+                        case CommandArgType.OutArgument:
+                            generator.AppendLine($"CommandSerialization.SerializeArg<{outParameter.TypeName}>({OutRawDataVariableName}, processor.GetOutArgOffset({outParameter.Index}), {outParameter.Name});");
+                            break;
+                        case CommandArgType.OutCopyHandle:
+                            generator.AppendLine($"CommandSerialization.SerializeCopyHandle({ResponseVariableName}, {outCopyHandleIndex++}, {outParameter.Name});");
+                            break;
+                        case CommandArgType.OutMoveHandle:
+                            generator.AppendLine($"CommandSerialization.SerializeMoveHandle({ResponseVariableName}, {outMoveHandleIndex++}, {outParameter.Name});");
+                            break;
+                        case CommandArgType.OutObject:
+                            generator.AppendLine($"{OutObjectsVariableName}[{outObjectIndex++}] = {outParameter.Name};");
+                            break;
+                    }
+                }
+            }
+            
+            generator.AppendLine($"CommandSerialization.SerializeArg<Result>({OutRawDataVariableName}, processor.OutRawDataSize, result);");
 
             generator.AppendLine();
 
@@ -535,7 +900,12 @@ namespace Ryujinx.Horizon.Generators.Hipc
         private static string GetTypeAlignmentExpression(Compilation compilation, SyntaxNode syntaxNode)
         {
             TypeInfo typeInfo = compilation.GetSemanticModel(syntaxNode.SyntaxTree).GetTypeInfo(syntaxNode);
-
+            
+            // Check for underlying enum types first
+            if (typeInfo.Type is INamedTypeSymbol { EnumUnderlyingType: not null } namedType)
+            {
+                return $"Unsafe.SizeOf<{namedType.EnumUnderlyingType.ToDisplayString()}>()";
+            }
             // Since there's no way to get the alignment for a arbitrary type here, let's assume that all
             // "special" types are primitive types aligned to their own length.
             // Otherwise, assume that the type is a custom struct, that either defines an explicit alignment
@@ -789,6 +1159,61 @@ namespace Ryujinx.Horizon.Generators.Hipc
             // that the interface defines, since this is the only case we want to handle, if the method already exists
             // we have nothing to do.
             return serviceObjectInterface != null && type.FindImplementationForInterfaceMember(interfaceMember) == null;
+        }
+
+        private static bool NeedsGetCommandHandlersOverride(Compilation compilation, ClassDeclarationSyntax classDeclarationSyntax)
+        {
+            ITypeSymbol type = compilation.GetSemanticModel(classDeclarationSyntax.SyntaxTree).GetDeclaredSymbol(classDeclarationSyntax);
+            return type!.BaseType?.AllInterfaces.Any(x => x.ToDisplayString() == TypeIServiceObject) ?? false;
+        }
+        
+        
+        private static void GetMethods(Compilation compilation, CommandInterface commandInterface)
+        {
+            
+            ClassDeclarationSyntax classDeclaration = commandInterface.ClassDeclarationSyntax;
+
+            while (classDeclaration is not null)
+            {
+                foreach (MemberDeclarationSyntax memberDeclaration in classDeclaration.Members)
+                {
+                    if (memberDeclaration is MethodDeclarationSyntax methodDeclaration)
+                    {
+                        VisitMethod(commandInterface, methodDeclaration);
+                    }
+                }
+                
+                ITypeSymbol type = compilation.GetSemanticModel(classDeclaration.SyntaxTree).GetDeclaredSymbol(classDeclaration);
+                
+                classDeclaration = (ClassDeclarationSyntax)type!.BaseType?.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax();
+            }
+        }
+        
+        private static void VisitMethod(CommandInterface commandInterface, MethodDeclarationSyntax methodDeclaration)
+        {
+            string cmifAttributeName = CmifCommandAttributeName.Replace("Attribute", string.Empty);
+            string tipcAttributeName = TipcCommandAttributeName.Replace("Attribute", string.Empty);
+            
+            if (methodDeclaration.AttributeLists.Count != 0)
+            {
+                bool skipCmif = false;
+                bool skipTipc = false;
+                
+                foreach (AttributeListSyntax attributeList in methodDeclaration.AttributeLists)
+                {
+                    if (!skipCmif && attributeList.Attributes.Any(x => x.Name.ToString().Contains(cmifAttributeName)))
+                    {
+                        commandInterface.CmifCommandImplementations.Add(methodDeclaration);
+                        skipCmif = true;
+                    }
+                    
+                    if (!skipTipc && attributeList.Attributes.Any(x => x.Name.ToString().Contains(tipcAttributeName)))
+                    {
+                        commandInterface.TipcCommandImplementations.Add(methodDeclaration);
+                        skipTipc = true;
+                    }
+                }
+            }
         }
 
         public void Initialize(GeneratorInitializationContext context)

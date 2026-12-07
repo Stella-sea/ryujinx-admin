@@ -2,7 +2,7 @@ using System;
 
 namespace Ryujinx.Horizon.Sdk.Sf.Cmif
 {
-    struct HandlesToClose
+    public struct HandlesToClose
     {
         private int _handle0;
         private int _handle1;

@@ -1,4 +1,5 @@
-using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Results;
+using Ryujinx.Horizon.Sdk.Codec.Types;
 using Ryujinx.Horizon.Sdk.Sf;
 
 namespace Ryujinx.Horizon.Sdk.Codec.Detail

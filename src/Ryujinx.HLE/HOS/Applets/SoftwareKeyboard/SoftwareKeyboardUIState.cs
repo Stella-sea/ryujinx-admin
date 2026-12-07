@@ -1,4 +1,4 @@
-using Ryujinx.HLE.UI;
+using Ryujinx.Horizon.Sdk.HosBinder.Types;
 
 namespace Ryujinx.HLE.HOS.Applets.SoftwareKeyboard
 {

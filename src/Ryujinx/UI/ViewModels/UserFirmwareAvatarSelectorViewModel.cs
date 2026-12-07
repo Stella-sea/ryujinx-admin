@@ -4,12 +4,14 @@ using LibHac.Common;
 using LibHac.Fs;
 using LibHac.Fs.Fsa;
 using LibHac.FsSystem;
-using LibHac.Ncm;
 using LibHac.Tools.Fs;
 using LibHac.Tools.FsSystem;
 using LibHac.Tools.FsSystem.NcaUtils;
 using Ryujinx.Ava.UI.Models;
-using Ryujinx.HLE.FileSystem;
+using Ryujinx.Horizon.Sdk.Fssrv.Impl;
+using Ryujinx.Horizon.Sdk.Ncm.Impl;
+using Ryujinx.Horizon.Sdk.Ncm.Types;
+using Ryujinx.Horizon.Services.Ncm;
 using SkiaSharp;
 using System;
 using System.Buffers.Binary;
@@ -79,14 +81,14 @@ namespace Ryujinx.Ava.UI.ViewModels
             }
         }
 
-        public static void PreloadAvatars(ContentManager contentManager, VirtualFileSystem virtualFileSystem)
+        public static void PreloadAvatars(VirtualFileSystem virtualFileSystem)
         {
             if (_avatarStore.Count > 0)
             {
                 return;
             }
 
-            string contentPath = contentManager.GetInstalledContentPath(0x010000000000080A, StorageId.BuiltInSystem, NcaContentType.Data);
+            string contentPath = NcmService.ContentManager.GetInstalledContentPath(0x010000000000080A, StorageId.BuiltInSystem, NcaContentType.Data);
             string avatarPath = VirtualFileSystem.SwitchPathToSystemPath(contentPath);
 
             if (!string.IsNullOrWhiteSpace(avatarPath))

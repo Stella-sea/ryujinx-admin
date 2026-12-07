@@ -1,4 +1,6 @@
 using Ryujinx.HLE.UI;
+using Ryujinx.Horizon.Sdk.HosBinder.Types;
+using Ryujinx.Horizon.Sdk.HosBinder.Types.Color;
 using Ryujinx.Memory;
 using SkiaSharp;
 using System;
@@ -270,7 +272,7 @@ namespace Ryujinx.HLE.HOS.Applets.SoftwareKeyboard
 
             _surfaceInfo = surfaceInfo;
 
-            Debug.Assert(_surfaceInfo.ColorFormat == Services.SurfaceFlinger.ColorFormat.A8B8G8R8);
+            Debug.Assert(_surfaceInfo.ColorFormat == ColorFormat.A8B8G8R8);
 
             // Use the whole area of the image to draw, even the alignment, otherwise it may shear the final
             // image if the pitch is different.
@@ -628,6 +630,28 @@ namespace Ryujinx.HLE.HOS.Applets.SoftwareKeyboard
                 try
                 {
                     destination.Write(position, _bufferData);
+                }
+                catch
+                {
+                    return false;
+                }
+
+                return true;
+            }
+        }
+        
+        public bool WriteBufferToMemory(Span<byte> destination)
+        {
+            lock (_bufferLock)
+            {
+                if (_bufferData == null)
+                {
+                    return false;
+                }
+
+                try
+                {
+                    _bufferData.AsSpan().CopyTo(destination);
                 }
                 catch
                 {

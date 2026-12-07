@@ -1,4 +1,4 @@
-using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Results;
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -12,11 +12,17 @@ namespace Ryujinx.Horizon.Sdk.Sf.Cmif
             return ProcessMessageImpl(ref context, ((DomainServiceObject)context.ServiceObject).GetServerDomain(), inRawData);
         }
 
+        public override Result ProcessTipcMessage(ref ServiceDispatchContext context, int commandId, ReadOnlySpan<byte> inRawData)
+        {
+            throw new NotImplementedException(); // TIPC doesn't support domains
+        }
+
+
         private static Result ProcessMessageImpl(ref ServiceDispatchContext context, ServerDomainBase domain, ReadOnlySpan<byte> inRawData)
         {
             if (inRawData.Length < Unsafe.SizeOf<CmifDomainInHeader>())
             {
-                return SfResult.InvalidHeaderSize;
+                return (Result)CmifResult.InvalidHeaderSize;
             }
 
             CmifDomainInHeader inHeader = MemoryMarshal.Cast<byte, CmifDomainInHeader>(inRawData)[0];
@@ -31,24 +37,24 @@ namespace Ryujinx.Horizon.Sdk.Sf.Cmif
                     ServiceObjectHolder targetObject = domain.GetObject(targetObjectId);
                     if (targetObject == null)
                     {
-                        return SfResult.TargetNotFound;
+                        return (Result)CmifResult.TargetNotFound;
                     }
 
                     if (inHeader.DataSize + inHeader.ObjectsCount * sizeof(int) > inDomainRawData.Length)
                     {
-                        return SfResult.InvalidHeaderSize;
+                        return (Result)CmifResult.InvalidHeaderSize;
                     }
+                    
+                    ReadOnlySpan<int> inObjectIds =  MemoryMarshal.Cast<byte, int>(inDomainRawData[inHeader.DataSize..])[..inHeader.ObjectsCount];
 
                     ReadOnlySpan<byte> inMessageRawData = inDomainRawData[..inHeader.DataSize];
 
                     if (inHeader.ObjectsCount > DomainServiceObjectProcessor.MaximumObjects)
                     {
-                        return SfResult.InvalidInObjectsCount;
+                        return (Result)CmifResult.InvalidInObjectsCount;
                     }
 
-                    int[] inObjectIds = new int[inHeader.ObjectsCount];
-
-                    DomainServiceObjectProcessor domainProcessor = new(domain, inObjectIds);
+                    DomainServiceObjectProcessor domainProcessor = new(domain, inObjectIds.ToArray());
 
                     if (context.Processor == null)
                     {
@@ -68,7 +74,7 @@ namespace Ryujinx.Horizon.Sdk.Sf.Cmif
                     return Result.Success;
 
                 default:
-                    return SfResult.InvalidInHeader;
+                    return (Result)CmifResult.InvalidInHeader;
             }
         }
     }

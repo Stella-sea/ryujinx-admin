@@ -9,7 +9,6 @@ namespace Ryujinx.Common
     {
         private readonly ReaderWriterLockSlim _rwLock = new();
         private bool _isInitialized;
-        private T _value;
 
         public event EventHandler<ReactiveEventArgs<T>> Event;
 
@@ -18,7 +17,7 @@ namespace Ryujinx.Common
             get
             {
                 _rwLock.EnterReadLock();
-                T value = _value;
+                T value = field;
                 _rwLock.ExitReadLock();
 
                 return value;
@@ -27,16 +26,16 @@ namespace Ryujinx.Common
             {
                 _rwLock.EnterWriteLock();
 
-                T oldValue = _value;
+                T oldValue = field;
 
                 bool oldIsInitialized = _isInitialized;
 
                 _isInitialized = true;
-                _value = value;
+                field = value;
 
                 _rwLock.ExitWriteLock();
 
-                if (!oldIsInitialized || oldValue == null || !oldValue.Equals(_value))
+                if (!oldIsInitialized || oldValue == null || !oldValue.Equals(field))
                 {
                     Event?.Invoke(this, new ReactiveEventArgs<T>(oldValue, value));
                 }

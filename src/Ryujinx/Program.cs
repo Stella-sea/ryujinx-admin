@@ -21,6 +21,7 @@ using Ryujinx.Common.Utilities;
 using Ryujinx.Graphics.RenderDocApi;
 using Ryujinx.Graphics.Vulkan.MoltenVK;
 using Ryujinx.Headless;
+using Ryujinx.Horizon.Kernel.Common;
 using Ryujinx.SDL3.Common;
 using System;
 using System.Collections.Generic;
@@ -492,6 +493,7 @@ namespace Ryujinx.Ava
         internal static void Exit()
         {
             DiscordIntegrationModule.Exit();
+            KTimeManager.Dispose();
 
             Logger.Shutdown();
         }

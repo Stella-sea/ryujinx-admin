@@ -17,7 +17,9 @@ using Ryujinx.Ava.Utilities;
 using Ryujinx.Common;
 using Ryujinx.Common.Helper;
 using Ryujinx.Common.Utilities;
-using Ryujinx.HLE.HOS.Services.Nfc.AmiiboDecryption;
+using Ryujinx.HLE;
+using Ryujinx.Horizon.Sdk.Nfc.AmiiboDecryption;
+using Ryujinx.Horizon.Services.Nfc;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -119,7 +121,7 @@ namespace Ryujinx.Ava.UI.Views.Main
 
         public async Task OpenSettings()
         {
-            Window.SettingsWindow = new(Window.VirtualFileSystem, Window.ContentManager);
+            Window.SettingsWindow = new(Window.VirtualFileSystem);
 
             Rainbow.Enable();
 
@@ -150,7 +152,7 @@ namespace Ryujinx.Ava.UI.Views.Main
             ViewModel.LoadConfigurableHotKeys();
         }
 
-        public AppletMetadata MiiEditor => new(ViewModel.ContentManager, LocaleManager.Instance[LocaleKeys.MenuBar_Actions_MiiEditorButton], 0x0100000000001009);
+        public AppletMetadata MiiEditor => new(LocaleManager.Instance[LocaleKeys.MenuBar_Actions_MiiEditorButton], 0x0100000000001009);
 
         public async Task OpenMiiEditor()
         {
@@ -163,7 +165,7 @@ namespace Ryujinx.Ava.UI.Views.Main
         private void ScanAmiiboMenuItem_AttachedToVisualTree(object sender, VisualTreeAttachmentEventArgs e)
         {
             if (sender is MenuItem)
-                ViewModel.IsAmiiboRequested = ViewModel.AppHost.Device.System.SearchingForAmiibo(out _);
+                ViewModel.IsAmiiboRequested = NfcService.SearchingForAmiibo(out _);
         }
 
         private void ScanBinAmiiboMenuItem_AttachedToVisualTree(object sender, VisualTreeAttachmentEventArgs e)
@@ -176,8 +178,8 @@ namespace Ryujinx.Ava.UI.Views.Main
         {
             if (sender is MenuItem)
             {
-                ViewModel.IsSkylanderRequested = ViewModel.AppHost.Device.System.SearchingForSkylander(out _);
-                ViewModel.HasSkylander = ViewModel.AppHost.Device.System.HasSkylander(out _);
+                ViewModel.IsSkylanderRequested = NfcService.SearchingForSkylander(out _);
+                ViewModel.HasSkylander = NfcService.HasSkylander(out _);
             }
         }
 

@@ -3,9 +3,10 @@ using System.Reflection;
 using NUnit.Framework;
 
 using Ryujinx.Cpu;
-using Ryujinx.HLE.HOS.Services.Mii;
-using Ryujinx.HLE.HOS.Services.Mii.StaticService;
-using Ryujinx.HLE.HOS.Services.Mii.Types;
+using Ryujinx.Horizon.Sdk.Mii;
+using Ryujinx.Horizon.Sdk.Mii.Types;
+using Ryujinx.Horizon.Services.SharedDatabase;
+using Ryujinx.Horizon.Services.SharedDatabase.Mii.Ipc;
 
 namespace Ryujinx.Tests.HLE
 {
@@ -14,26 +15,26 @@ namespace Ryujinx.Tests.HLE
         [Test]
         public void UpdateLatestReturnsStoredCharInfo()
         {
-            DatabaseImpl database = new();
-            StoreData storedData = StoreData.BuildDefault(new UtilityImpl(new TickSource(19200000)), 0);
-            MiiDatabaseManager databaseManager = GetDatabaseManager(database);
+            SharedDatabaseService.Database = new DatabaseImpl(true);
+            StoreData storedData = StoreData.BuildDefault(new UtilityImpl(), 0);
+            MiiDatabaseManager databaseManager = GetDatabaseManager(SharedDatabaseService.Database);
 
             NintendoFigurineDatabase figurineDatabase = new();
             figurineDatabase.Format();
             figurineDatabase.Add(storedData);
             SetFigurineDatabase(databaseManager, figurineDatabase);
 
-            TestDatabaseService service = new(database);
+            TestDatabaseService service = new();
 
             CharInfo oldCharInfo = new();
             oldCharInfo.SetFromStoreData(storedData);
             oldCharInfo.Height--;
 
-            ResultCode result = service.UpdateLatestForTest(oldCharInfo, SourceFlag.Database, out CharInfo newCharInfo);
+            MiiResult result = service.UpdateLatestForTest(oldCharInfo, SourceFlag.Database, out CharInfo newCharInfo);
 
             Assert.Multiple(() =>
             {
-                Assert.That(result, Is.EqualTo(ResultCode.Success));
+                Assert.That(result, Is.EqualTo(MiiResult.Success));
                 Assert.That(newCharInfo.CreateId, Is.EqualTo(oldCharInfo.CreateId));
                 Assert.That(newCharInfo.Height, Is.EqualTo(storedData.CoreData.Height));
                 Assert.That(newCharInfo.IsValid(), Is.True);
@@ -44,8 +45,8 @@ namespace Ryujinx.Tests.HLE
         [Test]
         public void AppendAddsRegularCharInfoToDatabase()
         {
-            DatabaseImpl database = new();
-            UtilityImpl utilityImpl = new(new TickSource(19200000));
+            DatabaseImpl database = new(true);
+            UtilityImpl utilityImpl = new();
             SetUtilityImpl(database, utilityImpl);
             MiiDatabaseManager databaseManager = GetDatabaseManager(database);
             SetFigurineDatabase(databaseManager, CreateFormattedDatabase());
@@ -64,7 +65,7 @@ namespace Ryujinx.Tests.HLE
 
             DatabaseSessionMetadata metadata = database.CreateSessionMetadata(new SpecialMiiKeyCode());
 
-            ResultCode result = databaseManager.Append(metadata, utilityImpl, charInfo);
+            MiiResult result = databaseManager.Append(metadata, utilityImpl, charInfo);
 
             int count = databaseManager.GetCount(metadata);
             databaseManager.Get(metadata, 0, out StoreData storedData);
@@ -74,7 +75,7 @@ namespace Ryujinx.Tests.HLE
 
             Assert.Multiple(() =>
             {
-                Assert.That(result, Is.EqualTo(ResultCode.Success));
+                Assert.That(result, Is.EqualTo(MiiResult.Success));
                 Assert.That(count, Is.EqualTo(1));
                 Assert.That(storedData.IsValid(), Is.True);
                 Assert.That(storedData.CreateId, Is.Not.EqualTo(charInfo.CreateId));
@@ -82,9 +83,9 @@ namespace Ryujinx.Tests.HLE
             });
         }
 
-        private sealed class TestDatabaseService(DatabaseImpl database) : DatabaseServiceImpl(database, true, new SpecialMiiKeyCode())
+        private sealed class TestDatabaseService() : DatabaseService(true, new SpecialMiiKeyCode())
         {
-            public ResultCode UpdateLatestForTest(CharInfo oldCharInfo, SourceFlag flag, out CharInfo newCharInfo)
+            public MiiResult UpdateLatestForTest(CharInfo oldCharInfo, SourceFlag flag, out CharInfo newCharInfo)
             {
                 return UpdateLatest(oldCharInfo, flag, out newCharInfo);
             }

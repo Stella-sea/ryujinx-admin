@@ -7,8 +7,11 @@ using LibHac.Tools.FsSystem;
 using Ryujinx.Common.Configuration;
 using Ryujinx.Common.Logging;
 using Ryujinx.Graphics.Gpu;
-using Ryujinx.HLE.Loaders.Executables;
+using Ryujinx.HLE.HOS;
+using Ryujinx.Horizon;
+using Ryujinx.Horizon.Sdk.Ldr.Types.Executables;
 using Ryujinx.Memory;
+using System;
 using System.Linq;
 using static Ryujinx.HLE.HOS.ModLoader;
 
@@ -34,12 +37,12 @@ namespace Ryujinx.HLE.Loaders.Processes.Extensions
             return metaLoader;
         }
 
-        public static ProcessResult Load(this IFileSystem exeFs, Switch device, BlitStruct<ApplicationControlProperty> nacpData, MetaLoader metaLoader, byte programIndex, bool isHomebrew = false)
+        public static ProcessResult Load(this IFileSystem exeFs, BlitStruct<ApplicationControlProperty> nacpData, MetaLoader metaLoader, byte programIndex, bool isHomebrew = false)
         {
             ulong programId = metaLoader.ProgramId;
 
             // Replace the whole ExeFs partition by the modded one.
-            if (device.Configuration.VirtualFileSystem.ModLoader.ReplaceExefsPartition(programId, ref exeFs))
+            if (((ModLoader)Switch.Current.FileSystem.ModLoader).ReplaceExefsPartition(programId, ref exeFs))
             {
                 metaLoader = null;
             }
@@ -68,7 +71,7 @@ namespace Ryujinx.HLE.Loaders.Processes.Extensions
             }
 
             // ExeFs file replacements.
-            ModLoadResult modLoadResult = device.Configuration.VirtualFileSystem.ModLoader.ApplyExefsMods(programId, nsoExecutables);
+            ModLoadResult modLoadResult = ((ModLoader)Switch.Current.FileSystem.ModLoader).ApplyExefsMods(programId, nsoExecutables);
 
             // Take the Npdm from mods if present.
             if (modLoadResult.Npdm != null)
@@ -80,13 +83,13 @@ namespace Ryujinx.HLE.Loaders.Processes.Extensions
             nsoExecutables = nsoExecutables.Where(x => x != null).ToArray();
 
             // Apply Nsos patches.
-            device.Configuration.VirtualFileSystem.ModLoader.ApplyNsoPatches(programId, nsoExecutables);
+            ((ModLoader)Switch.Current.FileSystem.ModLoader).ApplyNsoPatches(programId, nsoExecutables);
 
             string programName = string.Empty;
 
             if (!isHomebrew && programId > 0x010000000000FFFF)
             {
-                programName = nacpData.Value.Title[(int)device.System.State.DesiredTitleLanguage].NameString.ToString();
+                programName = nacpData.Value.Title[(int)Switch.Current.System.State.DesiredTitleLanguage].NameString.ToString();
 
                 if (string.IsNullOrWhiteSpace(programName))
                 {
@@ -102,19 +105,18 @@ namespace Ryujinx.HLE.Loaders.Processes.Extensions
 
             // Initialize GPU.
             GraphicsConfig.TitleId = programId.ToString("X16");
-            device.Gpu.HostInitalized.Set();
+            Switch.Current.Gpu.HostInitalized.Set();
 
-            if (!MemoryBlock.SupportsFlags(MemoryAllocationFlags.ViewCompatible))
+            if (!MemoryBlock.SupportsFlags(MemoryAllocationFlags.ViewCompatible) && 
+                Switch.Current.Config.MemoryManagerMode != MemoryManagerMode.SoftwarePageTable)
             {
-                device.Configuration.MemoryManagerMode = MemoryManagerMode.SoftwarePageTable;
+                throw new Exception("Invalid configuration: OS Does not support current memory manager mode!");
             }
 
             ProcessResult processResult = ProcessLoaderHelper.LoadNsos(
-                device,
-                device.System.KernelContext,
                 metaLoader,
                 nacpData,
-                device.System.EnablePtc,
+                Switch.Current.Config.EnablePptc,
                 modLoadResult.Hash,
                 true,
                 programName,
@@ -122,9 +124,6 @@ namespace Ryujinx.HLE.Loaders.Processes.Extensions
                 programIndex,
                 null,
                 nsoExecutables);
-
-            // TODO: This should be stored using ProcessId instead.
-            device.System.LibHacHorizonManager.ArpIReader.ApplicationId = new LibHac.ApplicationId(programId);
 
             return processResult;
         }

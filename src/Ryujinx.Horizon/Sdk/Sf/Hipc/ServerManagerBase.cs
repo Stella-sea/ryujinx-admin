@@ -1,7 +1,8 @@
-using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Results;
 using Ryujinx.Horizon.Sdk.OsTypes;
 using Ryujinx.Horizon.Sdk.Sf.Cmif;
 using Ryujinx.Horizon.Sdk.Sm;
+using Ryujinx.Horizon.Sdk.Sm.Types;
 using Ryujinx.Memory;
 using System;
 using System.Linq;
@@ -82,7 +83,7 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
         {
             Result result = _sm.RegisterService(out int portHandle, name, maxSessions, isLight: false);
 
-            if (result.IsFailure)
+            if (result.IsFailure())
             {
                 return result;
             }
@@ -119,13 +120,16 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 
             // Unlink pending sessions, dispose expects them to be already unlinked.
 
-            ServerSession[] serverSessions = Enumerable.OfType<ServerSession>(_multiWait.MultiWaits).ToArray();
-
-            foreach (ServerSession serverSession in serverSessions)
+            lock (_multiWaitSelectionLock)
             {
-                if (serverSession.IsLinked)
+                ServerSession[] serverSessions = Enumerable.OfType<ServerSession>(_multiWait.MultiWaits).ToArray();
+
+                foreach (ServerSession serverSession in serverSessions)
                 {
-                    serverSession.UnlinkFromMultiWaitHolder();
+                    if (serverSession.IsLinked)
+                    {
+                        serverSession.UnlinkFromMultiWaitHolder();
+                    }
                 }
             }
         }
@@ -137,30 +141,23 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 
         private bool WaitAndProcessRequestsImpl()
         {
-            try
-            {
-                MultiWaitHolder multiWait = WaitSignaled();
+            MultiWaitHolder multiWait = WaitSignaled();
 
-                if (multiWait == null)
-                {
-                    return false;
-                }
-
-                DebugUtil.Assert(Process(multiWait).IsSuccess);
-
-                return HorizonStatic.ThreadContext.Running;
-            }
-            catch (ThreadTerminatedException)
+            if (multiWait == null)
             {
                 return false;
             }
+
+            DebugUtil.Assert(Process(multiWait).IsSuccess());
+
+            return Horizon.CurrentThread.ThreadContext.Running;
         }
 
         private MultiWaitHolder WaitSignaled()
         {
             lock (_multiWaitSelectionLock)
             {
-                while (true)
+                while (Horizon.CurrentThread.ThreadContext.Running)
                 {
                     ProcessWaitList();
 
@@ -181,6 +178,8 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
                         return selected;
                     }
                 }
+
+                return null;
             }
         }
 
@@ -258,14 +257,14 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 
             ServerSession session = (ServerSession)holder;
 
-            using WritableRegion tlsMessage = HorizonStatic.AddressSpace.GetWritableRegion(HorizonStatic.ThreadContext.TlsAddress, Api.TlsMessageBufferSize);
+            using WritableRegion tlsMessage = Horizon.GetCurrentProcess().CpuMemory.GetWritableRegion(Horizon.CurrentThread.ThreadContext.TlsAddress, Api.TlsMessageBufferSize);
 
             Result result;
 
             if (_canDeferInvokeRequest)
             {
                 // If the request is deferred, we save the message on a temporary buffer to process it later.
-                using WritableRegion savedMessage = HorizonStatic.AddressSpace.GetWritableRegion(session.SavedMessage.Address, (int)session.SavedMessage.Size);
+                using WritableRegion savedMessage = Horizon.GetCurrentProcess().CpuMemory.GetWritableRegion(session.SavedMessage.Address, (int)session.SavedMessage.Size);
 
                 DebugUtil.Assert(tlsMessage.Memory.Length == savedMessage.Memory.Length);
 
@@ -273,7 +272,7 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
                 {
                     result = ReceiveRequest(session, tlsMessage.Memory.Span);
 
-                    if (result.IsFailure)
+                    if (result.IsFailure())
                     {
                         return result;
                     }
@@ -289,7 +288,7 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 
                 result = ProcessRequest(session, tlsMessage.Memory.Span);
 
-                if (result.IsFailure && !SfResult.Invalidated(result))
+                if (result.IsFailure() && !((CmifResult)result).Invalidated())
                 {
                     return result;
                 }
@@ -300,7 +299,7 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
                 {
                     result = ReceiveRequest(session, tlsMessage.Memory.Span);
 
-                    if (result.IsFailure)
+                    if (result.IsFailure())
                     {
                         return result;
                     }
@@ -310,10 +309,10 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 
                 result = ProcessRequest(session, tlsMessage.Memory.Span);
 
-                if (result.IsFailure)
+                if (result.IsFailure())
                 {
                     // Those results are not valid because the service does not support deferral.
-                    if (SfResult.RequestDeferred(result) || SfResult.Invalidated(result))
+                    if (((CmifResult)result).RequestDeferred() || ((CmifResult)result).Invalidated())
                     {
                         result.AbortOnFailure();
                     }

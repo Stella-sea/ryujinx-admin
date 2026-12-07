@@ -2,9 +2,7 @@ using System;
 
 namespace Ryujinx.Common
 {
-    public class RyujinxException : Exception
+    public class RyujinxException : SystemException
     {
-        public RyujinxException(string message) : base(message)
-        { }
     }
 }

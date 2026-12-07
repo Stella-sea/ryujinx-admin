@@ -1,8 +1,10 @@
 using Gommon;
 using Ryujinx.Common.Logging;
 using Ryujinx.HLE.Debugger.Gdb;
-using Ryujinx.HLE.HOS.Kernel.Process;
-using Ryujinx.HLE.HOS.Kernel.Threading;
+using Ryujinx.Horizon;
+using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Kernel.Process;
+using Ryujinx.Horizon.Kernel.Threading;
 using System;
 using System.Collections.Concurrent;
 using System.Linq;
@@ -13,10 +15,8 @@ using IExecutionContext = Ryujinx.Cpu.IExecutionContext;
 
 namespace Ryujinx.HLE.Debugger
 {
-    public partial class Debugger : IDisposable
+    public partial class Debugger : IDebugger
     {
-        internal Switch Device { get; private set; }
-
         public ushort GdbStubPort { get; private set; }
 
         private readonly BlockingCollection<Message.IMarker> _messages = new(1);
@@ -36,15 +36,14 @@ namespace Ryujinx.HLE.Debugger
         internal ulong? CThreadId;
         internal ulong? GThreadId;
 
-        internal KThread CThread => CThreadId?.Into(DebugProcess.GetThread);
+        internal KThread CThread => CThreadId?.Into(GetDebugProcess().GetThread);
         
-        internal KThread GThread => GThreadId?.Into(DebugProcess.GetThread);
+        internal KThread GThread => GThreadId?.Into(GetDebugProcess().GetThread);
 
         public readonly BreakpointManager BreakpointManager;
 
-        public Debugger(Switch device, ushort port)
+        public Debugger(ushort port)
         {
-            Device = device;
             GdbStubPort = port;
 
             ARMeilleure.Optimizations.EnableDebugging = true;
@@ -56,12 +55,25 @@ namespace Ryujinx.HLE.Debugger
             BreakpointManager = new BreakpointManager(this);
         }
 
-        internal KProcess Process => Device.System?.DebugGetApplicationProcess();
-        internal IDebuggableProcess DebugProcess => Device.System?.DebugGetApplicationProcessDebugInterface();
+        internal KProcess GetProcess()
+        {
+            lock (Switch.Current.System.Processes)
+            {
+                return Switch.Current.System.Processes.Values.FirstOrDefault(x => x.IsApplication);
+            }
+        }
+        internal IDebuggableProcess GetDebugProcess()
+        {
+            lock (Switch.Current.System.Processes)
+            {
+                KProcess process = Switch.Current.System.Processes.Values.FirstOrDefault(x => x.IsApplication);
+                return process?.DebugInterface;
+            }
+        }
 
-        internal KThread[] GetThreads() => DebugProcess.ThreadUids.Select(DebugProcess.GetThread).ToArray();
+        internal KThread[] GetThreads() => GetDebugProcess().ThreadUids.Select(GetDebugProcess().GetThread).ToArray();
 
-        internal bool IsProcess32Bit => DebugProcess.GetThread(GThreadId ?? DebugProcess.ThreadUids.First()).Context.IsAarch32;
+        internal bool IsProcess32Bit => GetDebugProcess().GetThread(GThreadId ?? GetDebugProcess().ThreadUids.First()).Context.IsAarch32;
 
         internal bool WriteRegister(IExecutionContext ctx, int registerId, StringStream ss) =>
             IsProcess32Bit
@@ -100,7 +112,7 @@ namespace Ryujinx.HLE.Debugger
 
         public void BreakHandler(IExecutionContext ctx, ulong address, int imm)
         {
-            DebugProcess.DebugInterruptHandler(ctx);
+            GetDebugProcess().DebugInterruptHandler(ctx);
 
             _breakHandlerEvent.Reset();
             _messages.Add(new ThreadBreakMessage(ctx, address, imm));
@@ -112,7 +124,7 @@ namespace Ryujinx.HLE.Debugger
 
         public void StepHandler(IExecutionContext ctx)
         {
-            DebugProcess.DebugInterruptHandler(ctx);
+            GetDebugProcess().DebugInterruptHandler(ctx);
         }
     }
 }

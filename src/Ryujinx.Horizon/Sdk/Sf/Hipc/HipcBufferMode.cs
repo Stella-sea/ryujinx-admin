@@ -1,6 +1,6 @@
 namespace Ryujinx.Horizon.Sdk.Sf.Hipc
 {
-    enum HipcBufferMode
+    public enum HipcBufferMode
     {
         Normal = 0,
         NonSecure = 1,

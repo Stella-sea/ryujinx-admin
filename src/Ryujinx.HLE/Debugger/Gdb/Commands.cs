@@ -1,6 +1,6 @@
 using Ryujinx.Common.Logging;
 using Ryujinx.Cpu;
-using Ryujinx.HLE.HOS.Kernel.Threading;
+using Ryujinx.Horizon.Kernel.Threading;
 using Ryujinx.Memory;
 using System;
 using System.Collections.Generic;
@@ -36,18 +36,18 @@ namespace Ryujinx.HLE.Debugger.Gdb
         internal void Query()
         {
             // GDB is performing initial contact. Stop everything.
-            Debugger.DebugProcess.DebugStop();
-            Debugger.GThreadId = Debugger.CThreadId = Debugger.DebugProcess.ThreadUids.First();
+            Debugger.GetDebugProcess().DebugStop();
+            Debugger.GThreadId = Debugger.CThreadId = Debugger.GetDebugProcess().ThreadUids.First();
             Processor.Reply($"T05thread:{Debugger.CThreadId:x};");
         }
 
         internal void Interrupt()
         {
             // GDB is requesting an interrupt. Stop everything.
-            Debugger.DebugProcess.DebugStop();
+            Debugger.GetDebugProcess().DebugStop();
             if (Debugger.GThreadId == null || Debugger.GetThreads().All(x => x.ThreadUid != Debugger.GThreadId.Value))
             {
-                Debugger.GThreadId = Debugger.CThreadId = Debugger.DebugProcess.ThreadUids.First();
+                Debugger.GThreadId = Debugger.CThreadId = Debugger.GetDebugProcess().ThreadUids.First();
             }
 
             Processor.Reply($"T02thread:{Debugger.GThreadId:x};");
@@ -66,7 +66,7 @@ namespace Ryujinx.HLE.Debugger.Gdb
                 Debugger.CThread.Context.DebugPc = newPc.Value;
             }
 
-            Debugger.DebugProcess.DebugContinue();
+            Debugger.GetDebugProcess().DebugContinue();
             Processor.ReplyOK();
         }
 
@@ -153,7 +153,7 @@ namespace Ryujinx.HLE.Debugger.Gdb
                 threadId = threads.First().ThreadUid;
             }
 
-            if (Debugger.DebugProcess.GetThread(threadId.Value) == null)
+            if (Debugger.GetDebugProcess().GetThread(threadId.Value) == null)
             {
                 Processor.ReplyError();
                 return;
@@ -180,7 +180,7 @@ namespace Ryujinx.HLE.Debugger.Gdb
             try
             {
                 byte[] data = new byte[len];
-                Debugger.DebugProcess.CpuMemory.Read(addr, data);
+                Debugger.GetDebugProcess().CpuMemory.Read(addr, data);
                 Processor.ReplyHex(data);
             }
             catch (InvalidMemoryRegionException)
@@ -202,8 +202,8 @@ namespace Ryujinx.HLE.Debugger.Gdb
                     data[i] = (byte)ss.ReadLengthAsHex(2);
                 }
 
-                Debugger.DebugProcess.CpuMemory.Write(addr, data);
-                Debugger.DebugProcess.InvalidateCacheRegion(addr, len);
+                Debugger.GetDebugProcess().CpuMemory.Write(addr, data);
+                Debugger.GetDebugProcess().InvalidateCacheRegion(addr, len);
                 Processor.ReplyOK();
             }
             catch (InvalidMemoryRegionException)
@@ -254,7 +254,7 @@ namespace Ryujinx.HLE.Debugger.Gdb
                 thread.Context.DebugPc = newPc.Value;
             }
 
-            if (!Debugger.DebugProcess.DebugStep(thread))
+            if (!Debugger.GetDebugProcess().DebugStep(thread))
             {
                 Processor.ReplyError();
             }
@@ -359,8 +359,8 @@ namespace Ryujinx.HLE.Debugger.Gdb
             {
                 if (action.Action == VContAction.Step)
                 {
-                    KThread thread = Debugger.DebugProcess.GetThread(threadUid);
-                    if (!Debugger.DebugProcess.DebugStep(thread))
+                    KThread thread = Debugger.GetDebugProcess().GetThread(threadUid);
+                    if (!Debugger.GetDebugProcess().DebugStep(thread))
                     {
                         hasError = true;
                     }
@@ -372,7 +372,7 @@ namespace Ryujinx.HLE.Debugger.Gdb
             // For "vCont;s:2f;c", `DebugProcess.DebugStep()` will continue and suspend other threads if needed, so we don't do anything here.
             if (threadActionMap.Values.All(a => a.Action == VContAction.Continue))
             {
-                Debugger.DebugProcess.DebugContinue();
+                Debugger.GetDebugProcess().DebugContinue();
             }
             else if (defaultAction == VContAction.None)
             {
@@ -380,7 +380,7 @@ namespace Ryujinx.HLE.Debugger.Gdb
                 {
                     if (action.Action == VContAction.Continue)
                     {
-                        Debugger.DebugProcess.DebugContinue(Debugger.DebugProcess.GetThread(threadUid));
+                        Debugger.GetDebugProcess().DebugContinue(Debugger.GetDebugProcess().GetThread(threadUid));
                     }
                 }
             }

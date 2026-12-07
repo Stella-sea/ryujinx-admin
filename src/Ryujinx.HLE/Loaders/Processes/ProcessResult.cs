@@ -1,10 +1,13 @@
 using LibHac.Common;
 using LibHac.Loader;
-using LibHac.Ns;
 using Ryujinx.Common.Logging;
 using Ryujinx.Cpu;
-using Ryujinx.HLE.HOS.SystemState;
+using Ryujinx.Horizon;
 using Ryujinx.Horizon.Common;
+using Ryujinx.Horizon.Results;
+using Ryujinx.Horizon.Sdk.Ns.Types;
+using Ryujinx.Horizon.Services.Ncm;
+using ApplicationControlProperty = LibHac.Ns.ApplicationControlProperty;
 
 namespace Ryujinx.HLE.Loaders.Processes
 {
@@ -112,11 +115,9 @@ namespace Ryujinx.HLE.Loaders.Processes
             return ProcessKind.Application;
         }
 
-        public bool Start(Switch device)
+        public bool Start()
         {
-            device.Configuration.ContentManager.LoadEntries(device);
-
-            Result result = device.System.KernelContext.Processes[ProcessId].Start(_mainThreadPriority, _mainThreadStackSize);
+            Result result = Switch.Current.System.Processes[ProcessId].Start(_mainThreadPriority, _mainThreadStackSize);
             if (result != Result.Success)
             {
                 Logger.Error?.Print(LogClass.Loader, $"Process start returned error \"{result}\".");
@@ -134,7 +135,7 @@ namespace Ryujinx.HLE.Loaders.Processes
             // TODO: LibHac npdm currently doesn't support version field.
             string version = !isFirmware
                 ? (!string.IsNullOrWhiteSpace(DisplayVersion) ? DisplayVersion : "<Unknown Version>")
-                : device.System.ContentManager.GetCurrentFirmwareVersion()?.VersionString ?? "?";
+                : NcmService.ContentManager.GetCurrentFirmwareVersion()?.VersionString ?? "?";
 
             Logger.Info?.Print(LogClass.Loader, $"Application Loaded: {name} v{version} [{ProgramIdText}] [{(Is64Bit ? "64-bit" : "32-bit")}]");
             Logger.Info?.Print(LogClass.Loader, $"Process identity: {Identity}");
