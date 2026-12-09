@@ -188,21 +188,17 @@ namespace Ryujinx.Horizon.Sdk.Sf.Hipc
             if (meta.DataWordsCount != 0)
             {
                 int dataOffset = initialLength - data.Length;
-                
-                if (meta.Type >= 0x10)
-                {
-                    dataWords = MemoryMarshal.Cast<byte, uint>(data)[..meta.DataWordsCount];
-                    dataWordsPadded = MemoryMarshal.Cast<byte, uint>(data)[..(meta.DataWordsCount)];
-                    data = data[((meta.DataWordsCount) * sizeof(uint))..];
-                }
-                else
+                int padding = 0;
+
+                if (meta.Type < 0x10)
                 {
                     int dataOffsetAligned = BitUtils.AlignUp(dataOffset, 0x10);
-                    int padding = (dataOffsetAligned - dataOffset) / sizeof(uint);
-                    dataWords = MemoryMarshal.Cast<byte, uint>(data)[padding..(meta.DataWordsCount + padding)];
-                    dataWordsPadded = MemoryMarshal.Cast<byte, uint>(data)[..(meta.DataWordsCount + 4)];
-                    data = data[((meta.DataWordsCount + 4) * sizeof(uint))..];
+                    padding = (dataOffsetAligned - dataOffset) / sizeof(uint);
                 }
+
+                dataWords = MemoryMarshal.Cast<byte, uint>(data)[padding..(meta.DataWordsCount)];
+                dataWordsPadded = MemoryMarshal.Cast<byte, uint>(data)[..(meta.DataWordsCount)];
+                data = data[((meta.DataWordsCount) * sizeof(uint))..];
             }
 
             Span<HipcReceiveListEntry> receiveList = Span<HipcReceiveListEntry>.Empty;
