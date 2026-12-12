@@ -28,7 +28,7 @@ gui:
 
 'horizon/hle':
 - changed-files:
-  - any-glob-to-any-file: ['src/Ryujinx.HLE/**', 'src/Ryujinx.HLE.Generators/**', 'src/Ryujinx.Horizon/**', 'src/Ryujinx.Horizon.Generators/**', 'src/Ryujinx.Horizon.Kernel.Generators/**']
+  - any-glob-to-any-file: ['src/Ryujinx.HLE/**', 'src/Ryujinx.Horizon/**', 'src/Ryujinx.Horizon.Generators/**', 'src/Ryujinx.Horizon.Kernel.Generators/**']
 
 i18n:
 - changed-files:
