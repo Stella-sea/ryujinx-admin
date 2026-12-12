@@ -125,7 +125,7 @@ namespace Ryujinx.Horizon.Services.AppletManager.Am.Ipc
             arp.GetApplicationControlProperty(out ApplicationControlProperty nacp, applicationInstanceId);
             
             // Mask out the low nibble of the program ID to get the application ID
-            LibHac.Ncm.ApplicationId applicationId = new(Horizon.GetCurrentProcess().TitleId);
+            LibHac.Ncm.ApplicationId applicationId = new(Device.Current.System.GetProcessByPid(_pid).TitleId);
             LibHac.Ns.ApplicationControlProperty libHacNacp = nacp;
             LibHac.Account.Uid uid = new(userId.High, userId.Low);
 
@@ -249,7 +249,7 @@ namespace Ryujinx.Horizon.Services.AppletManager.Am.Ipc
             arp.GetApplicationControlProperty(out ApplicationControlProperty nacp, applicationInstanceId);
             
             // Mask out the low nibble of the program ID to get the application ID
-            LibHac.Ncm.ApplicationId applicationId = new(Horizon.GetCurrentProcess().TitleId);
+            LibHac.Ncm.ApplicationId applicationId = new(Device.Current.System.GetProcessByPid(_pid).TitleId);
             LibHac.Ns.ApplicationControlProperty libHacNacp = nacp;
 
             LibHac.Result result = LibHac.Fs.ApplicationSaveDataManagement.CreateApplicationCacheStorage(AmService.AmClient.Fs, 
