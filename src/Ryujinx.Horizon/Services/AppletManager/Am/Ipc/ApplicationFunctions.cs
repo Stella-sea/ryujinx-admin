@@ -280,6 +280,20 @@ namespace Ryujinx.Horizon.Services.AppletManager.Am.Ipc
             return AmResult.Success;
         }
 
+        [CmifCommand(29)] // 11.0.0+
+        // GetCacheStorageMax() -> (s32 index_max, s64 data_and_journal_size_max)
+        public AmResult GetCacheStorageMax(out int indexMax, out long dataAndJournalSizeMax)
+        {
+            using ArpApi arp = new();
+            arp.GetApplicationInstanceId(out ulong applicationInstanceId, _pid);
+            arp.GetApplicationControlProperty(out ApplicationControlProperty nacp, applicationInstanceId);
+
+            indexMax = nacp.CacheStorageIndexMax;
+            dataAndJournalSizeMax = nacp.CacheStorageDataAndJournalSizeMax;
+
+            return AmResult.Success;
+        }
+
         [CmifCommand(30)]
         // BeginBlockingHomeButtonShortAndLongPressed()
         public AmResult BeginBlockingHomeButtonShortAndLongPressed(ulong unknown)

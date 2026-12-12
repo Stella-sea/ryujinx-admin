@@ -38,6 +38,7 @@ namespace Ryujinx.Horizon.Sdk.Am.Service
             out long requiredSize);
         
         public AmResult GetSaveDataSizeMax(out long saveSizeMax, out long journalSizeMax);
+        public AmResult GetCacheStorageMax(out int indexMax, out long dataAndJournalSizeMax);
         public AmResult BeginBlockingHomeButtonShortAndLongPressed(ulong unknown);
         public AmResult EndBlockingHomeButtonShortAndLongPressed();
         public AmResult BeginBlockingHomeButton(ulong nanoSeconds);
