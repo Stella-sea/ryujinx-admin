@@ -22,16 +22,84 @@ namespace Ryujinx.Graphics.Gpu.Engine.Dma
         private readonly ThreedClass _3dEngine;
         private readonly DeviceState<DmaClassState> _state;
 
-        /// <summary>
-        /// Copy flags passed on DMA launch.
-        /// </summary>
-        [Flags]
-        private enum CopyFlags
+        private enum DmaLaunchDataTransferType
         {
-            SrcLinear = 1 << 7,
-            DstLinear = 1 << 8,
-            MultiLineEnable = 1 << 9,
-            RemapEnable = 1 << 10,
+            None,
+            Pipelined,
+            NowPipelined
+        }
+        
+        private enum DmaLaunchSemaphoreType
+        {
+            None,
+            ReleaseOneWordSemaphore,
+            ReleaseFourWordSemaphore
+        }
+        
+        private enum DmaLaunchInterruptType
+        {
+            None,
+            Blocking,
+            NonBlocking
+        }
+        
+        private enum DmaLaunchMemoryLayout
+        {
+            BlockLinear,
+            Linear
+        }
+        
+        private enum DmaLaunchMemoryType
+        {
+            Virtual,
+            Physical
+        }
+
+        private enum DmaLaunchSemaphoreReduction
+        {
+            IntMin,
+            IntMax,
+            IntXor,
+            IntAnd,
+            IntOr,
+            IntAdd,
+            Inc,
+            Dec,
+            FloatAdd
+        }
+
+        private enum DmaLaunchSemaphoreReductionSign
+        {
+            Signed,
+            Unsigned,
+        }
+
+        private enum DmaLaunchBypassL2
+        {
+            UsePteSetting,
+            ForceVolatile
+        }
+
+        /// <summary>
+        /// Flags passed on DMA launch.
+        /// </summary>
+        private readonly struct DmaLaunchParams(int value)
+        {
+            public DmaLaunchDataTransferType DataTransferType => (DmaLaunchDataTransferType)(value & 0x3);
+            public bool FlushEnabled => ((value >> 2) & 0x1) != 0;
+            public DmaLaunchSemaphoreType SemaphoreType => (DmaLaunchSemaphoreType)((value >> 3) & 0x3);
+            public DmaLaunchInterruptType InterruptType => (DmaLaunchInterruptType)((value >> 5) & 0x3);
+            public DmaLaunchMemoryLayout SrcMemoryLayout => (DmaLaunchMemoryLayout)((value >> 7) & 0x1);
+            public DmaLaunchMemoryLayout DstMemoryLayout => (DmaLaunchMemoryLayout)((value >> 8) & 0x1);
+            public bool MultilineEnabled => ((value >> 9) & 0x1) != 0;
+            public bool RemapEnabled => ((value >> 10) & 0x1) != 0;
+            public bool RmwDisabled => ((value >> 11) & 0x1) != 0;
+            public DmaLaunchMemoryType SrcType => (DmaLaunchMemoryType)((value >> 12) & 0x1);
+            public DmaLaunchMemoryType DstType => (DmaLaunchMemoryType)((value >> 13) & 0x1);
+            public DmaLaunchSemaphoreReduction SemaphoreReduction => (DmaLaunchSemaphoreReduction)((value >> 14) & 0x4);
+            public DmaLaunchSemaphoreReductionSign SemaphoreReductionSign => (DmaLaunchSemaphoreReductionSign)((value >> 18) & 0x1);
+            public bool SemaphoreReductionEnabled => ((value >> 19) & 0x1) != 0;
+            public DmaLaunchBypassL2 BypassL2 => (DmaLaunchBypassL2)((value >> 20) & 0x1);
         }
 
         /// <summary>
@@ -192,16 +260,16 @@ namespace Ryujinx.Graphics.Gpu.Engine.Dma
         {
             MemoryManager memoryManager = _channel.MemoryManager;
 
-            CopyFlags copyFlags = (CopyFlags)argument;
-
-            bool srcLinear = copyFlags.HasFlag(CopyFlags.SrcLinear);
-            bool dstLinear = copyFlags.HasFlag(CopyFlags.DstLinear);
-            bool copy2D = copyFlags.HasFlag(CopyFlags.MultiLineEnable);
-            bool remap = copyFlags.HasFlag(CopyFlags.RemapEnable);
+            DmaLaunchParams launchParams = new(argument);
 
             uint size = _state.State.LineLengthIn;
 
             if (size == 0)
+            {
+                return;
+            }
+
+            if (launchParams.DataTransferType == DmaLaunchDataTransferType.None)
             {
                 return;
             }
@@ -216,27 +284,27 @@ namespace Ryujinx.Graphics.Gpu.Engine.Dma
             _3dEngine.CreatePendingSyncs();
             _3dEngine.FlushUboDirty();
 
-            if (copy2D)
+            if (launchParams.MultilineEnabled)
             {
                 // Buffer to texture copy.
                 int componentSize = (int)_state.State.SetRemapComponentsComponentSize + 1;
                 int srcComponents = (int)_state.State.SetRemapComponentsNumSrcComponents + 1;
                 int dstComponents = (int)_state.State.SetRemapComponentsNumDstComponents + 1;
-                int srcBpp = remap ? srcComponents * componentSize : 1;
-                int dstBpp = remap ? dstComponents * componentSize : 1;
+                int srcBpp = launchParams.RemapEnabled ? srcComponents * componentSize : 1;
+                int dstBpp = launchParams.RemapEnabled ? dstComponents * componentSize : 1;
 
                 DmaTexture dst = Unsafe.As<uint, DmaTexture>(ref _state.State.SetDstBlockSize);
                 DmaTexture src = Unsafe.As<uint, DmaTexture>(ref _state.State.SetSrcBlockSize);
 
                 int srcRegionX = 0, srcRegionY = 0, dstRegionX = 0, dstRegionY = 0;
 
-                if (!srcLinear)
+                if (launchParams.SrcMemoryLayout == DmaLaunchMemoryLayout.BlockLinear)
                 {
                     srcRegionX = src.RegionX;
                     srcRegionY = src.RegionY;
                 }
 
-                if (!dstLinear)
+                if (launchParams.DstMemoryLayout == DmaLaunchMemoryLayout.BlockLinear)
                 {
                     dstRegionX = dst.RegionX;
                     dstRegionY = dst.RegionY;
@@ -249,7 +317,7 @@ namespace Ryujinx.Graphics.Gpu.Engine.Dma
                     src.Width,
                     src.Height,
                     srcStride,
-                    srcLinear,
+                    launchParams.SrcMemoryLayout == DmaLaunchMemoryLayout.Linear,
                     src.MemoryLayout.UnpackGobBlocksInY(),
                     src.MemoryLayout.UnpackGobBlocksInZ(),
                     srcBpp);
@@ -258,7 +326,7 @@ namespace Ryujinx.Graphics.Gpu.Engine.Dma
                     dst.Width,
                     dst.Height,
                     dstStride,
-                    dstLinear,
+                    launchParams.DstMemoryLayout == DmaLaunchMemoryLayout.Linear,
                     dst.MemoryLayout.UnpackGobBlocksInY(),
                     dst.MemoryLayout.UnpackGobBlocksInZ(),
                     dstBpp);
@@ -266,32 +334,32 @@ namespace Ryujinx.Graphics.Gpu.Engine.Dma
                 (int srcBaseOffset, int srcSize) = srcCalculator.GetRectangleRange(srcRegionX, srcRegionY, xCount, yCount);
                 (int dstBaseOffset, int dstSize) = dstCalculator.GetRectangleRange(dstRegionX, dstRegionY, xCount, yCount);
 
-                if (srcLinear && srcStride < 0)
+                if (launchParams.SrcMemoryLayout == DmaLaunchMemoryLayout.Linear && srcStride < 0)
                 {
                     srcBaseOffset += srcStride * (yCount - 1);
                 }
 
-                if (dstLinear && dstStride < 0)
+                if (launchParams.DstMemoryLayout == DmaLaunchMemoryLayout.Linear && dstStride < 0)
                 {
                     dstBaseOffset += dstStride * (yCount - 1);
                 }
 
                 // If remapping is disabled, we always copy the components directly, in order.
                 // If it's enabled, but the mapping is just XYZW, we also copy them in order.
-                bool isIdentityRemap = !remap ||
+                bool isIdentityRemap = !launchParams.RemapEnabled ||
                     (_state.State.SetRemapComponentsDstX == SetRemapComponentsDst.SrcX &&
                     (dstComponents < 2 || _state.State.SetRemapComponentsDstY == SetRemapComponentsDst.SrcY) &&
                     (dstComponents < 3 || _state.State.SetRemapComponentsDstZ == SetRemapComponentsDst.SrcZ) &&
                     (dstComponents < 4 || _state.State.SetRemapComponentsDstW == SetRemapComponentsDst.SrcW));
 
-                bool completeSource = IsTextureCopyComplete(src, srcLinear, srcBpp, srcStride, xCount, yCount);
-                bool completeDest = IsTextureCopyComplete(dst, dstLinear, dstBpp, dstStride, xCount, yCount);
+                bool completeSource = IsTextureCopyComplete(src, launchParams.SrcMemoryLayout == DmaLaunchMemoryLayout.Linear, srcBpp, srcStride, xCount, yCount);
+                bool completeDest = IsTextureCopyComplete(dst, launchParams.DstMemoryLayout == DmaLaunchMemoryLayout.Linear, dstBpp, dstStride, xCount, yCount);
 
                 // Check if the source texture exists on the GPU, if it does, do a GPU side copy.
                 // Otherwise, we would need to flush the source texture which is costly.
                 // We don't expect the source to be linear in such cases, as linear source usually indicates buffer or CPU written data.
 
-                if (completeSource && completeDest && !srcLinear && isIdentityRemap)
+                if (completeSource && completeDest && launchParams.SrcMemoryLayout == DmaLaunchMemoryLayout.BlockLinear && isIdentityRemap)
                 {
                     Image.Texture source = memoryManager.Physical.TextureCache.FindTexture(
                         memoryManager,
@@ -301,7 +369,7 @@ namespace Ryujinx.Graphics.Gpu.Engine.Dma
                         src.Height,
                         xCount,
                         yCount,
-                        srcLinear,
+                        launchParams.SrcMemoryLayout == DmaLaunchMemoryLayout.Linear,
                         src.MemoryLayout.UnpackGobBlocksInY(),
                         src.MemoryLayout.UnpackGobBlocksInZ());
 
@@ -316,7 +384,7 @@ namespace Ryujinx.Graphics.Gpu.Engine.Dma
                             xCount,
                             yCount,
                             dstStride,
-                            dstLinear,
+                            launchParams.DstMemoryLayout == DmaLaunchMemoryLayout.Linear,
                             dst.MemoryLayout.UnpackGobBlocksInY(),
                             dst.MemoryLayout.UnpackGobBlocksInZ());
 
@@ -337,7 +405,7 @@ namespace Ryujinx.Graphics.Gpu.Engine.Dma
                 // but only if we are doing a complete copy,
                 // and not for block linear to linear copies, since those are typically accessed from the CPU.
 
-                if (completeSource && completeDest && !(dstLinear && !srcLinear) && isIdentityRemap)
+                if (completeSource && completeDest && !(launchParams is { DstMemoryLayout: DmaLaunchMemoryLayout.Linear, SrcMemoryLayout: DmaLaunchMemoryLayout.BlockLinear }) && isIdentityRemap)
                 {
                     Image.Texture target = memoryManager.Physical.TextureCache.FindTexture(
                         memoryManager,
@@ -347,14 +415,14 @@ namespace Ryujinx.Graphics.Gpu.Engine.Dma
                         dst.Height,
                         xCount,
                         yCount,
-                        dstLinear,
+                        launchParams.DstMemoryLayout == DmaLaunchMemoryLayout.Linear,
                         dst.MemoryLayout.UnpackGobBlocksInY(),
                         dst.MemoryLayout.UnpackGobBlocksInZ());
 
                     if (target != null)
                     {
                         MemoryOwner<byte> data;
-                        if (srcLinear)
+                        if (launchParams.SrcMemoryLayout == DmaLaunchMemoryLayout.Linear)
                         {
                             data = LayoutConverter.ConvertLinearStridedToLinear(
                                 target.Info.Width,
@@ -403,8 +471,8 @@ namespace Ryujinx.Graphics.Gpu.Engine.Dma
                 // all be rewritten to use pooled arrays, but that gets complicated with packed data and strides
                 Span<byte> dstSpan = memoryManager.GetSpan(dstGpuVa + (ulong)dstBaseOffset, dstSize).ToArray();
 
-                TextureParams srcParams = new(srcRegionX, srcRegionY, srcBaseOffset, srcBpp, srcLinear, srcCalculator);
-                TextureParams dstParams = new(dstRegionX, dstRegionY, dstBaseOffset, dstBpp, dstLinear, dstCalculator);
+                TextureParams srcParams = new(srcRegionX, srcRegionY, srcBaseOffset, srcBpp, launchParams.SrcMemoryLayout == DmaLaunchMemoryLayout.Linear, srcCalculator);
+                TextureParams dstParams = new(dstRegionX, dstRegionY, dstBaseOffset, dstBpp, launchParams.DstMemoryLayout == DmaLaunchMemoryLayout.Linear, dstCalculator);
 
                 if (isIdentityRemap)
                 {
@@ -462,40 +530,158 @@ namespace Ryujinx.Graphics.Gpu.Engine.Dma
             }
             else
             {
-                if (remap &&
-                    _state.State.SetRemapComponentsDstX == SetRemapComponentsDst.ConstA &&
-                    _state.State.SetRemapComponentsDstY == SetRemapComponentsDst.ConstA &&
-                    _state.State.SetRemapComponentsDstZ == SetRemapComponentsDst.ConstA &&
-                    _state.State.SetRemapComponentsDstW == SetRemapComponentsDst.ConstA &&
-                    _state.State.SetRemapComponentsNumSrcComponents == SetRemapComponentsNumComponents.One &&
-                    _state.State.SetRemapComponentsNumDstComponents == SetRemapComponentsNumComponents.One &&
-                    _state.State.SetRemapComponentsComponentSize == SetRemapComponentsComponentSize.Four)
+                
+                if (launchParams.RemapEnabled)
                 {
-                    // Fast path for clears when remap is enabled.
-                    memoryManager.Physical.BufferCache.ClearBuffer(memoryManager, dstGpuVa, size * 4, _state.State.SetRemapConstA);
+                    if (TryConstRemapCopy(dstGpuVa, size))
+                    {
+                        return;
+                    }
+                    
+                    // TODO: Implement remap functionality.
+                    // Buffer to buffer copy.
+                }
+                
+                bool srcIsPitchKind = memoryManager.GetKind(srcGpuVa).IsPitch();
+                bool dstIsPitchKind = memoryManager.GetKind(dstGpuVa).IsPitch();
+
+                if (!srcIsPitchKind && dstIsPitchKind)
+                {
+                    CopyGobBlockLinearToLinear(memoryManager, srcGpuVa, dstGpuVa, size);
+                }
+                else if (srcIsPitchKind && !dstIsPitchKind)
+                {
+                    CopyGobLinearToBlockLinear(memoryManager, srcGpuVa, dstGpuVa, size);
                 }
                 else
                 {
-                    // TODO: Implement remap functionality.
-                    // Buffer to buffer copy.
-
-                    bool srcIsPitchKind = memoryManager.GetKind(srcGpuVa).IsPitch();
-                    bool dstIsPitchKind = memoryManager.GetKind(dstGpuVa).IsPitch();
-
-                    if (!srcIsPitchKind && dstIsPitchKind)
-                    {
-                        CopyGobBlockLinearToLinear(memoryManager, srcGpuVa, dstGpuVa, size);
-                    }
-                    else if (srcIsPitchKind && !dstIsPitchKind)
-                    {
-                        CopyGobLinearToBlockLinear(memoryManager, srcGpuVa, dstGpuVa, size);
-                    }
-                    else
-                    {
-                        memoryManager.Physical.BufferCache.CopyBuffer(memoryManager, srcGpuVa, dstGpuVa, size);
-                    }
+                    memoryManager.Physical.BufferCache.CopyBuffer(memoryManager, srcGpuVa, dstGpuVa, size);
                 }
             }
+        }
+
+        /// <summary>
+        /// Tries to perform a const to buffer copy.
+        /// </summary>
+        /// <param name="dstGpuVa">Destination buffer address</param>
+        /// <param name="size">Destination buffer size</param>
+        private bool TryConstRemapCopy(ulong dstGpuVa, ulong size)
+        {
+            MemoryManager memoryManager = _channel.MemoryManager;
+
+            switch (_state.State)
+            {
+                case
+                {
+                    SetRemapComponentsNumDstComponents: SetRemapComponentsNumComponents.One,
+                    SetRemapComponentsDstX: SetRemapComponentsDst.ConstA
+                }:
+                    memoryManager.Physical.BufferCache.ClearBuffer(
+                        memoryManager,
+                        dstGpuVa,
+                        size * ((uint)(_state.State.SetRemapComponentsComponentSize) + 1),
+                        _state.State.SetRemapConstA);
+
+                    return true;
+                case
+                {
+                    SetRemapComponentsNumDstComponents: SetRemapComponentsNumComponents.One,
+                    SetRemapComponentsDstX: SetRemapComponentsDst.ConstB
+                }:
+                    memoryManager.Physical.BufferCache.ClearBuffer(
+                        memoryManager,
+                        dstGpuVa,
+                        size * ((uint)(_state.State.SetRemapComponentsComponentSize) + 1),
+                        _state.State.SetRemapConstB);
+
+                    return true;
+                case
+                {
+                    SetRemapComponentsNumDstComponents: SetRemapComponentsNumComponents.Two,
+                    SetRemapComponentsDstX: SetRemapComponentsDst.ConstA,
+                    SetRemapComponentsDstY: SetRemapComponentsDst.ConstA
+                }:
+                    memoryManager.Physical.BufferCache.ClearBuffer(
+                        memoryManager,
+                        dstGpuVa,
+                        size * ((uint)(_state.State.SetRemapComponentsComponentSize) + 1),
+                        _state.State.SetRemapConstA);
+
+                    return true;
+                case
+                {
+                    SetRemapComponentsNumDstComponents: SetRemapComponentsNumComponents.Two,
+                    SetRemapComponentsDstX: SetRemapComponentsDst.ConstB,
+                    SetRemapComponentsDstY: SetRemapComponentsDst.ConstB
+                }:
+                    memoryManager.Physical.BufferCache.ClearBuffer(
+                        memoryManager,
+                        dstGpuVa,
+                        size * ((uint)(_state.State.SetRemapComponentsComponentSize) + 1),
+                        _state.State.SetRemapConstB);
+
+                    return true;
+                case
+                {
+                    SetRemapComponentsNumDstComponents: SetRemapComponentsNumComponents.Three,
+                    SetRemapComponentsDstX: SetRemapComponentsDst.ConstA,
+                    SetRemapComponentsDstY: SetRemapComponentsDst.ConstA,
+                    SetRemapComponentsDstZ: SetRemapComponentsDst.ConstA
+                }:
+                    memoryManager.Physical.BufferCache.ClearBuffer(
+                        memoryManager,
+                        dstGpuVa,
+                        size * ((uint)(_state.State.SetRemapComponentsComponentSize) + 1),
+                        _state.State.SetRemapConstA);
+
+                    return true;
+                case
+                {
+                    SetRemapComponentsNumDstComponents: SetRemapComponentsNumComponents.Three,
+                    SetRemapComponentsDstX: SetRemapComponentsDst.ConstB,
+                    SetRemapComponentsDstY: SetRemapComponentsDst.ConstB,
+                    SetRemapComponentsDstZ: SetRemapComponentsDst.ConstB
+                }:
+                    memoryManager.Physical.BufferCache.ClearBuffer(
+                        memoryManager,
+                        dstGpuVa,
+                        size * ((uint)(_state.State.SetRemapComponentsComponentSize) + 1),
+                        _state.State.SetRemapConstB);
+
+                    return true;
+                case
+                {
+                    SetRemapComponentsNumDstComponents: SetRemapComponentsNumComponents.Four,
+                    SetRemapComponentsDstX: SetRemapComponentsDst.ConstA,
+                    SetRemapComponentsDstY: SetRemapComponentsDst.ConstA,
+                    SetRemapComponentsDstZ: SetRemapComponentsDst.ConstA,
+                    SetRemapComponentsDstW: SetRemapComponentsDst.ConstA
+                }:
+                    memoryManager.Physical.BufferCache.ClearBuffer(
+                        memoryManager,
+                        dstGpuVa,
+                        size * ((uint)(_state.State.SetRemapComponentsComponentSize) + 1),
+                        _state.State.SetRemapConstA);
+
+                    return true;
+                case
+                {
+                    SetRemapComponentsNumDstComponents: SetRemapComponentsNumComponents.Four,
+                    SetRemapComponentsDstX: SetRemapComponentsDst.ConstB,
+                    SetRemapComponentsDstY: SetRemapComponentsDst.ConstB,
+                    SetRemapComponentsDstZ: SetRemapComponentsDst.ConstB,
+                    SetRemapComponentsDstW: SetRemapComponentsDst.ConstB
+                }:
+                    memoryManager.Physical.BufferCache.ClearBuffer(
+                        memoryManager,
+                        dstGpuVa,
+                        size * ((uint)(_state.State.SetRemapComponentsComponentSize) + 1),
+                        _state.State.SetRemapConstB);
+
+                    return true;
+            }
+
+            return false;
         }
 
         /// <summary>
