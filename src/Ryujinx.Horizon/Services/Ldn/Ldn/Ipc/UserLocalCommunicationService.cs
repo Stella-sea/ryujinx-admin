@@ -97,6 +97,8 @@ namespace Ryujinx.Horizon.Services.Ldn.Ldn.Ipc
 
         public void SetState()
         {
+            Horizon.CurrentProcessBackup = LdnService.LdnProcess;
+            
             Os.SignalSystemEvent(ref _stateChangeEvent);
         }
 

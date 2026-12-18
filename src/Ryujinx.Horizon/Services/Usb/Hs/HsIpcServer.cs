@@ -22,7 +22,7 @@ namespace Ryujinx.Horizon.Services.Usb.Hs
 
         protected override void Initialize()
         {
-            Horizon.CurrentThread.HostThread.Name = "{Usb QdbServer #0}";
+            Horizon.CurrentThread.HostThread.Name = "{Usb HsServer #0}";
 
             _serverManager = new HsServerManager(Allocator, Sm, MaxPortsCount, _options, TotalMaxSessionsCount);
 
@@ -34,7 +34,7 @@ namespace Ryujinx.Horizon.Services.Usb.Hs
 
         protected override void ServiceRequests()
         {
-            KThread[] extraThreads = SpawnExtraThreads(1, 1, "Usb QdbServer", _serverManager.ServiceRequests);
+            KThread[] extraThreads = SpawnExtraThreads(1, 1, "Usb HsServer", _serverManager.ServiceRequests);
             
             _serverManager.ServiceRequests();
             
