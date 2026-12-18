@@ -52,7 +52,7 @@ namespace ARMeilleure.Translation.Cache
                 if (OperatingSystem.IsWindows())
                 {
                     JitUnwindWindows.InstallFunctionTableHandler(
-                        this, _jitRegions[0].Pointer, CacheSize, _jitRegions[0].Pointer + Allocate(_pageSize)
+                        this, _jitRegions[0].Pointer, CacheSize, (nint)(_jitRegions[0].Pointer + Allocate(_pageSize))
                     );
                 }
             }
@@ -64,7 +64,7 @@ namespace ARMeilleure.Translation.Cache
 
             lock (_lock)
             {
-                int funcOffset = Allocate(code.Length);
+                long funcOffset = Allocate(code.Length);
                 nint funcPtr = GetFunctionPtr(funcOffset);
 
                 if (OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
@@ -125,33 +125,33 @@ namespace ARMeilleure.Translation.Cache
             }
         }
 
-        private void ReprotectAsWritable(int offset, int size)
+        private void ReprotectAsWritable(long offset, int size)
         {
-            int endOffs = offset + size;
-            int regionStart = (offset % (int)CacheSize) & ~_pageMask;
-            int regionEnd = endOffs % (int)CacheSize == 0
+            long endOffs = offset + size;
+            int regionStart = (int)(offset % CacheSize) & ~_pageMask;
+            int regionEnd = (endOffs % CacheSize) == 0
                 ? (((int)CacheSize) + _pageMask) & ~_pageMask
-                : ((endOffs % (int)CacheSize) + _pageMask) & ~_pageMask;
+                : ((int)(endOffs % CacheSize) + _pageMask) & ~_pageMask;
             
             GetRegion(offset).Block.MapAsRwx((ulong)regionStart, (ulong)(regionEnd - regionStart));
         }
 
-        private void ReprotectAsExecutable(int offset, int size)
+        private void ReprotectAsExecutable(long offset, int size)
         {
-            int endOffs = offset + size;
-            int regionStart = (offset % (int)CacheSize) & ~_pageMask;
-            int regionEnd = endOffs % (int)CacheSize == 0
+            long endOffs = offset + size;
+            int regionStart = (int)(offset % CacheSize) & ~_pageMask;
+            int regionEnd = endOffs % CacheSize == 0
                 ? (((int)CacheSize) + _pageMask) & ~_pageMask
-                : ((endOffs % (int)CacheSize) + _pageMask) & ~_pageMask;
+                : ((int)(endOffs % CacheSize) + _pageMask) & ~_pageMask;
 
             GetRegion(offset).Block.MapAsRx((ulong)regionStart, (ulong)(regionEnd - regionStart));
         }
 
-        private int Allocate(int codeSize)
+        private long Allocate(int codeSize)
         {
             codeSize = AlignCodeSize(codeSize);
 
-            int allocOffset = _cacheAllocator.Allocate(codeSize);
+            long allocOffset = _cacheAllocator.Allocate(codeSize);
 
             if (allocOffset >= 0)
             {
@@ -176,14 +176,14 @@ namespace ARMeilleure.Translation.Cache
             return allocOffset;
         }
 
-        private nint GetFunctionPtr(int offset)
+        private nint GetFunctionPtr(long offset)
         {
-            return GetRegion(offset).Pointer + (offset % (int)CacheSize);
+            return GetRegion(offset).Pointer + (int)(offset % CacheSize);
         }
 
-        private ReservedRegion GetRegion(int offset)
+        private ReservedRegion GetRegion(long offset)
         {
-            int index = offset / (int)CacheSize;
+            int index = (int)(offset / CacheSize);
 
             return _jitRegions[index];
         }
@@ -193,7 +193,7 @@ namespace ARMeilleure.Translation.Cache
             return checked(codeSize + (CodeAlignment - 1)) & ~(CodeAlignment - 1);
         }
 
-        private void Add(int offset, int size, UnwindInfo unwindInfo)
+        private void Add(long offset, int size, UnwindInfo unwindInfo)
         {
             CacheEntry entry = new(offset, size, unwindInfo);
 
