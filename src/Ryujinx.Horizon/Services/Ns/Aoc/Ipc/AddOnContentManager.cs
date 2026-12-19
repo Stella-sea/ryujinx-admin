@@ -99,7 +99,7 @@ namespace Ryujinx.Horizon.Services.Ns.Aoc.Ipc
 
         [CmifCommand(10)] // 11.0.0+
         // GetAddOnContentListChangedEventWithProcessId(pid) -> handle<copy>
-        public NsResult GetAddOnContentListChangedEventWithProcessId([ClientProcessId] ulong pid, out int eventHandle)
+        public NsResult GetAddOnContentListChangedEventWithProcessId([ClientProcessId] ulong pid, [CopyHandle] out int eventHandle)
         {
             eventHandle = 0;
             
