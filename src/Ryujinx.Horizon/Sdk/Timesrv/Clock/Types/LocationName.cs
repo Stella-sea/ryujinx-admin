@@ -1,4 +1,5 @@
 ﻿using Ryujinx.Common.Memory;
+using Ryujinx.Horizon.Common;
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -17,7 +18,7 @@ namespace Ryujinx.Horizon.Sdk.Timesrv.Clock.Types
 
         public string GetNameString()
         {
-            return Encoding.ASCII.GetString(_nameBytes.AsSpan());
+            return StringUtils.ReadAsciiString(_nameBytes.AsSpan(), out _);
         }
     }
 }
