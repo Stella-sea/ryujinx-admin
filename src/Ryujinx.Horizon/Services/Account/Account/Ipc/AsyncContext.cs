@@ -20,8 +20,8 @@ namespace Ryujinx.Horizon.Services.Account.Account.Ipc
         // GetSystemEvent() -> handle<copy>
         public AccountResult GetSystemEvent([CopyHandle] out int eventHandle)
         {
-            eventHandle = 0;
-            
+            eventHandle = Os.GetReadableHandleOfSystemEvent(ref AsyncExecution.SystemEvent);
+
             // if (context.Process.HandleTable.GenerateHandle(AsyncExecution.SystemEvent.ReadableEvent, out int systemEventHandle) != Result.Success)
             // {
             //     throw new InvalidOperationException("Out of handles!");
