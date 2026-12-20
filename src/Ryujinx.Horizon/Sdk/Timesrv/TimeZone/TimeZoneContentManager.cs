@@ -272,7 +272,7 @@ namespace Ryujinx.Horizon.Sdk.Timesrv.TimeZone
 
             using UniqueRef<IFile> timeZoneBinaryFile = new();
 
-            Result result = romfs.OpenFile(ref timeZoneBinaryFile.Ref, $"/zoneinfo/{locationName}".ToU8Span(), OpenMode.Read);
+            Result result = romfs.OpenFile(ref timeZoneBinaryFile.Ref, $"/zoneinfo/{locationName.GetNameString()}".ToU8Span(), OpenMode.Read);
 
             timeZoneData = StreamUtils.StreamToBytes(timeZoneBinaryFile.Release().AsStream());
 
