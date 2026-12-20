@@ -243,7 +243,7 @@ namespace Ryujinx.Horizon.Services.AppletManager.Am.Ipc
 
         [CmifCommand(160)] // 2.0.0+
         // GetIndirectLayerConsumerHandle() -> u64 indirect_layer_consumer_handle
-        public AmResult GetIndirectLayerConsumerHandle(ulong pid, ulong pidPlaceholder, out ulong indirectHandle)
+        public AmResult GetIndirectLayerConsumerHandle([ClientProcessId] ulong pid, ulong pidPlaceholder, [CopyHandle] out ulong indirectHandle)
         {
             _indirectLayerHandle = AmService.AppletManager.IndirectLayerHandles.Add(_applet);
 
