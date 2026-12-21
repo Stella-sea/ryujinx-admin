@@ -39,11 +39,11 @@ namespace Ryujinx.Horizon.Sdk.Visrv.Sf
         public ViResult ConvertScalingMode(SourceScalingMode sourceScalingMode, out DestinationScalingMode destinationScalingMode);
         
         public ViResult GetIndirectLayerImageMap(
+            ulong pid,
             long layerWidth,
             long layerHeight,
             long layerHandle,
             AppletResourceUserId appletResourceUserId,
-            ulong pid,
             out long width,
             out long height,
             Span<byte> buffer);

@@ -354,11 +354,11 @@ namespace Ryujinx.Horizon.Services.Display.Vi.Ipc
         [CmifCommand(2450)]
         // GetIndirectLayerImageMap(s64 width, s64 height, u64 handle, nn::applet::AppletResourceUserId, pid) -> (s64, s64, buffer<bytes, 0x46>)
         public ViResult GetIndirectLayerImageMap(
+            [ClientProcessId] ulong pid,
             long layerWidth,
             long layerHeight,
             long layerHandle,
             AppletResourceUserId appletResourceUserId,
-            ulong pid,
             out long width,
             out long height,
             [Buffer(HipcBufferFlags.Out | HipcBufferFlags.MapAlias | HipcBufferFlags.MapTransferAllowsNonSecure)] Span<byte> buffer)
